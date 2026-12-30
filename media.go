@@ -15,7 +15,11 @@ import (
 	"time"
 )
 
-type Story struct{ Title, Link, Image, Duration, Kind, Date string }
+type Story struct {
+	Title, Link, Image, Duration, Kind, Date string
+	PlayDate                                 string
+	Tags                                     []string
+}
 type Magazine struct {
 	Items []Story
 	At    time.Time
@@ -59,7 +63,23 @@ func addArticle(items *[]Story, raw json.RawMessage) {
 	if !strings.HasPrefix(v.FeaturedImage, "https://cdn.nba.com/") {
 		v.FeaturedImage = ""
 	}
-	*items = append(*items, Story{html.UnescapeString(v.Title), link, v.FeaturedImage, v.VideoDuration, kind, v.Date})
+	item := Story{Title: html.UnescapeString(v.Title), Link: link, Image: v.FeaturedImage, Duration: v.VideoDuration, Kind: kind, Date: v.Date}
+	if kind == "十佳球" {
+		var metadata struct {
+			Taxonomy struct{ Tags map[string]string }
+		}
+		if json.Unmarshal(raw, &metadata) == nil {
+			for _, name := range metadata.Taxonomy.Tags {
+				item.Tags = append(item.Tags, name)
+			}
+			sort.Strings(item.Tags)
+		}
+		// The publish timestamp can be a day later than the games in the edition.
+		if date, err := time.Parse("January 2, 2006", strings.TrimPrefix(v.Title, "Top 10 Plays - ")); err == nil {
+			item.PlayDate = date.Format(time.DateOnly)
+		}
+	}
+	*items = append(*items, item)
 }
 
 func parseMagazine(page []byte) (Magazine, error) {

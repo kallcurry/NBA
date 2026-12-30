@@ -1,5 +1,7 @@
 import { bj } from './api'
 export interface Story {
+  PlayDate?: string
+  Tags?: string[] | null
   Title: string
   Link: string
   Image: string

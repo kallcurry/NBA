@@ -11,3 +11,11 @@ func TestMagazine(t *testing.T) {
 		t.Fatal("external host")
 	}
 }
+
+func TestTopEdition(t *testing.T) {
+	var items []Story
+	addArticle(&items, []byte(`{"title":"Top 10 Plays - December 29, 2026","date":"2026-12-30T07:05:55Z","permalink":"https://www.nba.com/watch/video/top-10-plays-december-29-2026","taxonomy":{"tags":{"guard":"Sam Guard"}}}`))
+	if len(items) != 1 || items[0].PlayDate != "2026-12-29" || len(items[0].Tags) != 1 {
+		t.Fatal(items)
+	}
+}

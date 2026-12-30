@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import { ChevronDown } from '@lucide/vue'
 import { club, type Game } from '../api'
 import type { Recap, PlayerLine } from '../recap'
@@ -8,6 +9,24 @@ const props = defineProps<{ game: Game; detail?: Recap; busy: boolean }>()
 defineEmits<{ retry: [] }>()
 const home = ref(false),
   expanded = ref<number>()
+const requested = Number(useRoute().query.player)
+let located = false
+watch(
+  () => props.detail,
+  async (detail) => {
+    if (located || !requested || !detail) return
+    const side = [detail.Away, detail.Home].findIndex((t) => t.Players?.some((p) => p.PersonID === requested))
+    if (side < 0) return
+    located = true
+    selectTeam(side)
+    expanded.value = requested
+    await nextTick()
+    const row = document.querySelector<HTMLElement>('#players [data-person="' + requested + '"]')
+    row?.scrollIntoView({ block: 'center', behavior: 'instant' })
+    row?.querySelector('button')?.focus({ preventScroll: true })
+  },
+  { immediate: true },
+)
 function selectTeam(i: number) {
   home.value = i === 1
   expanded.value = undefined
@@ -75,7 +94,7 @@ function shooting(m: number | null | undefined, n: number | null | undefined) {
         <span>球员</span><span>时间</span><span v-for="col in cols" :key="col">{{ col }}</span
         ><span />
       </div>
-      <div v-for="{ p, played, state } in players" :key="p.PersonID" class="line">
+      <div v-for="{ p, played, state } in players" :key="p.PersonID" :data-person="p.PersonID" class="line">
         <button
           class="statGrid"
           :aria-expanded="expanded === p.PersonID"

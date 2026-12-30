@@ -3,13 +3,16 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Play, ArrowUpRight, RefreshCw, EyeOff } from '@lucide/vue'
 import { artwork, magazine, openStory, stamp, headline, type Story } from '../media'
 import { useStore } from '../store'
+import { club } from '../api'
+import type { Appearance } from '../topPlayers'
+import TopPlayers from '../components/TopPlayers.vue'
 import StoryGrid from '../components/StoryGrid.vue'
 import RevealScores from '../components/RevealScores.vue'
 const s = useStore(),
   items = ref<Story[]>([]),
   busy = ref(false),
   failed = ref(false),
-  filter = ref('推荐')
+  filter = ref(history.state?.topPlayers ? '十佳球' : '推荐')
 const list = computed(() =>
   filter.value === '推荐' ? items.value : items.value.filter((v) => v.Kind === filter.value),
 )
@@ -17,6 +20,11 @@ const hero = computed(() =>
   filter.value === '推荐' ? list.value.find((v) => v.Kind === '十佳球') || list.value[0] : list.value[0],
 )
 const rest = computed(() => list.value.filter((v) => v !== hero.value))
+function select(k: string) {
+  filter.value = k
+  history.replaceState({ ...history.state, topPlayers: k === '十佳球' }, '')
+}
+const cover = ref<Appearance>()
 let interval: number
 async function refresh() {
   if (busy.value) return
@@ -45,7 +53,7 @@ onUnmounted(() => clearInterval(interval))
         v-for="k in ['推荐', '资讯', '集锦', '高光', '十佳球']"
         :key="k"
         :aria-pressed="filter === k"
-        @click="filter = k"
+        @click="select(k)"
       >
         {{ k }}
       </button>
@@ -74,6 +82,9 @@ onUnmounted(() => clearInterval(interval))
         <div class="copy">
           <div class="tag">{{ hero.Kind }}　 {{ stamp(hero) }}</div>
           <strong>{{ headline(hero) }}</strong>
+          <b v-if="hero.Kind === '十佳球' && cover" class="featuredName"
+            >{{ cover.name }} · {{ club(cover.team).name }}</b
+          >
           <span
             ><Play v-if="hero.Kind !== '资讯'" :size="18" fill="currentColor" />{{
               hero.Kind === '资讯' ? '阅读原文' : '观看视频'
@@ -82,6 +93,13 @@ onUnmounted(() => clearInterval(interval))
           /></span>
         </div>
       </button>
+      <TopPlayers
+        v-if="hero.Kind === '十佳球' && hero.PlayDate && hero.Tags?.length"
+        :story="hero"
+        :full="filter === '十佳球'"
+        @more="select('十佳球')"
+        @cover="cover = $event"
+      />
       <StoryGrid :items="rest" />
     </template>
     <div class="quiet" v-else-if="!failed">{{ busy ? '正在同步 NBA 资讯…' : 'NBA 暂未发布这类内容' }}</div>
@@ -159,6 +177,10 @@ onUnmounted(() => clearInterval(interval))
   color: #92daff;
   font-weight: 600;
   letter-spacing: 1px;
+}
+.featuredName {
+  font-size: clamp(18px, 1.4vw, 30px);
+  color: #cdeaff;
 }
 .copy strong {
   font-size: clamp(26px, min(2.85vw, 4.2vh), 64px);

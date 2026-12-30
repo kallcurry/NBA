@@ -470,3 +470,76 @@ test('all main pages have back, media filters and privacy is reversible', async 
   await p.reload()
   await expect(p.locator('.tipoff')).toContainText('100')
 })
+
+test('top plays match unambiguous participants and open the correct side of the box score', async ({
+  page: p,
+}) => {
+  const { related } = await import('../src/topPlayers')
+  const make = (id: number, name: string) => ({
+    id,
+    name,
+    team: 38,
+    opponent: 37,
+    game: '1',
+    date: today(),
+    points: 2,
+    assists: 3,
+    rebounds: 4,
+  })
+  expect(
+    related(
+      ['Kelly Oubre', 'Andre Smith', 'unknown'],
+      [make(1, 'Kelly Oubre Jr.'), make(2, 'Andre Smith Jr.'), make(3, 'Andre Smith III')],
+      'cover.jpg',
+    ).map((v) => v.id),
+  ).toEqual([1])
+  const day = today(-1)
+  await p.route('**/api/media', (r) =>
+    r.fulfill({
+      json: {
+        Items: [
+          {
+            Kind: '十佳球',
+            Title: 'Top 10 Plays - test',
+            PlayDate: day,
+            Tags: ['Sam Guard', 'Bench Man'],
+            Link: 'https://www.nba.com/watch/video/top-10-test',
+            Image: '',
+          },
+        ],
+      },
+    }),
+  )
+  await p.route('**/api/recap/*', (r) => {
+    const side = (id: number, Players: unknown[]) => ({ TeamID: 1610612700 + id, Score: 100, Players })
+    if (
+      !r
+        .request()
+        .url()
+        .endsWith(today().replaceAll('-', '') + '00')
+    )
+      return r.fulfill({ status: 503 })
+    return r.fulfill({
+      json: {
+        Final: true,
+        Away: side(37, [{ FirstName: 'Bench', FamilyName: 'Man', PersonID: 34, Comment: 'DNP' }]),
+        Home: side(38, [
+          {
+            FirstName: 'Sam',
+            FamilyName: 'Guard',
+            PersonID: 45,
+            Statistics: { Minutes: '22:10', Points: 23 },
+          },
+        ]),
+      },
+    })
+  })
+  await p.keyboard.press('5')
+  await p.getByRole('button', { name: '十佳球', exact: true }).click()
+  await expect(p.locator('.castList a')).toHaveCount(1)
+  await p.locator('.castList a').click()
+  await expect(p.locator('[data-person="45"] .shooting')).toBeInViewport()
+  await expect(p.locator('.sides button').last()).toHaveAttribute('aria-pressed', 'true')
+  await p.click('[data-back]')
+  await expect(p.locator('.segments button[aria-pressed=true]')).toHaveText('十佳球')
+})
