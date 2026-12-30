@@ -99,14 +99,33 @@ watch(
   },
   { flush: 'post' },
 )
+// Sample only the visible home screen. Slow compositors should spend their
+// frame budget on the selected game, not continuous full-window effects.
+let sampleFrame = 0
+let started = 0
+let frames = 0
+function sample(now: number) {
+  if (document.hidden) {
+    started = 0
+    frames = 0
+  } else if (!started) started = now
+  else if (now - started >= 1200) {
+    if ((frames * 1000) / (now - started) < 26) document.body.classList.add('lowFrames')
+    return
+  }
+  frames++
+  sampleFrame = requestAnimationFrame(sample)
+}
 const observer = new ResizeObserver(() => layout())
 onMounted(() => {
+  if (s.anim && !document.body.classList.contains('lowFrames')) sampleFrame = requestAnimationFrame(sample)
   if (rail.value) observer.observe(rail.value)
   layout()
   window.addEventListener('keydown', key)
   window.addEventListener('resize', sized)
 })
 onUnmounted(() => {
+  cancelAnimationFrame(sampleFrame)
   observer.disconnect()
   window.removeEventListener('keydown', key)
   window.removeEventListener('resize', sized)

@@ -1016,3 +1016,26 @@ body.calm .projector i,
   pointer-events: none;
   background: linear-gradient(#0a1222 72%, transparent);
 }
+.lowFrames .arena *,
+.lowFrames .stadium *,
+.lowFrames #home .stage::after {
+  animation: none !important;
+  transition: none !important;
+}
+.lowFrames .arena i,
+.lowFrames .stadium span,
+.lowFrames .projector i {
+  display: none;
+}
+.lowFrames #home .stage .stadium,
+.lowFrames #home .ticket {
+  filter: none;
+  transition: none;
+}
+.lowFrames .dock,
+.lowFrames #view .box {
+  backdrop-filter: none;
+}
+.lowFrames #home .ticket.selected::before {
+  display: none;
+}
