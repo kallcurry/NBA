@@ -1,22 +1,24 @@
 <script setup lang="ts">
-import { computed, ref, defineAsyncComponent, watch } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useStore } from '../store'
 import Lights from '../components/Lights.vue'
-import { openChannel, dateText, club } from '../api'
+import { openChannel, dateText, club, type Game } from '../api'
 import TeamLink from '../components/TeamLink.vue'
 import Book from '../components/Book.vue'
 import Recent from '../components/Recent.vue'
 import { recap, type Recap } from '../recap'
 import BoxPlayers from '../components/BoxPlayers.vue'
-const Report = defineAsyncComponent(() => import('../components/Report.vue'))
+import Report from '../components/Report.vue'
+import TeamComparison from '../components/TeamComparison.vue'
 const id = String(useRoute().params.id),
   s = useStore(),
   g = computed(() => s.byID(id)),
-  panel = ref<'report' | 'players' | 'recent'>('players'),
   dialog = ref<HTMLDialogElement>()
-const detail = ref<Recap>(),
-  busy = ref(false)
+const snapshot = ref<Game>(),
+  detail = ref<Recap>(),
+  busy = ref(false),
+  failed = ref(false)
 const valid = computed(() =>
   g.value &&
   detail.value?.Away.Score === g.value.AwayTeam.Score &&
@@ -24,22 +26,40 @@ const valid = computed(() =>
     ? detail.value
     : undefined,
 )
+const displayed = computed(() => (valid.value ? g.value : (snapshot.value ?? g.value)))
 async function load() {
   const match = g.value
-  if (!match || busy.value || match.GameStatus === 1 || s.prefs.privacy || panel.value === 'recent') return
+  if (!match || busy.value || match.GameStatus === 1 || s.prefs.privacy) return
   busy.value = true
   try {
-    detail.value = await recap(match)
+    const next = await recap(match)
+    const latest = g.value
+    if (latest && next.Away.Score === latest.AwayTeam.Score && next.Home.Score === latest.HomeTeam.Score) {
+      snapshot.value = latest
+      detail.value = next
+      failed.value = false
+    } else failed.value = true
   } catch {
-    if (match.live) detail.value = undefined
+    failed.value = true
   } finally {
     busy.value = false
   }
 }
 watch(
-  [g, panel, () => s.prefs.privacy],
+  [g, () => s.prefs.privacy],
   () => {
-    if (!valid.value || g.value?.live || !valid.value.Final) load()
+    if (
+      !valid.value ||
+      g.value?.live ||
+      !valid.value.Final ||
+      failed.value ||
+      !valid.value.Away.Statistics ||
+      !valid.value.Home.Statistics ||
+      !valid.value.Events?.length ||
+      !valid.value.Away.Players?.length ||
+      !valid.value.Home.Players?.length
+    )
+      load()
   },
   { immediate: true },
 )
@@ -55,6 +75,41 @@ function retry() {
   s.sync()
   s.loadWeek()
 }
+const links = [
+  ['overview', '比赛数据'],
+  ['quarters', '分节得分'],
+  ['compare', '球队对比'],
+  ['players', '球员数据'],
+  ['recent', '近期比赛'],
+]
+const current = ref('overview'),
+  pinned = ref(false),
+  nav = ref<HTMLElement>()
+let shell: HTMLElement | null = null
+function updateNav() {
+  if (!nav.value || !shell) return
+  pinned.value = nav.value.getBoundingClientRect().top <= 1
+  let section = 'overview'
+  for (const [id] of links) {
+    const el = document.getElementById(id)
+    if (el && el.getBoundingClientRect().top <= nav.value.offsetHeight + 34) section = id
+  }
+  if (shell.scrollTop > 0 && shell.scrollTop + shell.clientHeight >= shell.scrollHeight - 2)
+    section = 'recent'
+  current.value = section
+}
+function jump(id: string) {
+  const target = document.getElementById(id)
+  if (!shell || !target || !nav.value) return
+  const top =
+    id === 'overview' ? 0 : target.getBoundingClientRect().top + shell.scrollTop - nav.value.offsetHeight - 10
+  shell.scrollTo({ top, behavior: s.anim ? 'smooth' : 'instant' })
+}
+onMounted(() => {
+  shell = document.querySelector('.shell')
+  shell?.addEventListener('scroll', updateNav, { passive: true })
+})
+onUnmounted(() => shell?.removeEventListener('scroll', updateNav))
 </script>
 <template>
   <template v-if="g"
@@ -65,37 +120,40 @@ function retry() {
         <TeamLink :id="g.a" /><strong>{{ s.score(g) }}</strong
         ><TeamLink :id="g.b" />
       </div>
-      <div class="row">
-        <Book :g="g" />
-        <template v-if="g.GameStatus > 1 && !s.prefs.privacy">
-          <button
-            class="pill"
-            data-players
-            :class="{ reportBtn: panel === 'players' }"
-            @click="panel = 'players'"
-          >
-            球员数据
-          </button>
-          <button
-            class="pill"
-            data-report
-            :class="{ reportBtn: panel === 'report' }"
-            @click="panel = 'report'"
-          >
-            图文 / 数据
-          </button>
-          <button class="pill" :class="{ reportBtn: panel === 'recent' }" @click="panel = 'recent'">
-            近期比赛
-          </button>
-        </template>
-        <button class="pill" @click="dialog?.showModal()">观赛渠道</button>
+      <div v-if="g.GameStatus === 1 || s.prefs.privacy" class="row">
+        <Book :g="g" /><button class="pill" @click="dialog?.showModal()">观赛渠道</button>
       </div>
     </div>
-    <section class="report" v-if="g.GameStatus > 1 && !s.prefs.privacy && panel !== 'recent'">
-      <BoxPlayers v-if="panel === 'players'" :game="g" :detail="valid" :busy="busy" @retry="load" />
-      <Report v-else :game="g" :detail="valid" :busy="busy" @retry="load" />
-    </section>
-    <div v-else class="twocol"><Recent v-for="n in [g.a, g.b]" :key="n" :id="n" :except="g.id" /></div>
+    <template v-if="g.GameStatus > 1 && !s.prefs.privacy && displayed">
+      <div class="matchNav" ref="nav" :class="{ pinned }">
+        <button
+          v-for="[key, title] in links"
+          :key="key"
+          :data-report="key === 'overview' ? '' : undefined"
+          :data-players="key === 'players' ? '' : undefined"
+          :aria-current="current === key ? 'location' : undefined"
+          @click="jump(key)"
+        >
+          {{ key === 'overview' && pinned && detail && !valid ? '统计至 ' + s.score(displayed) : title }}
+        </button>
+        <button @click="dialog?.showModal()">观赛渠道</button>
+      </div>
+      <div v-if="(detail && !valid) || failed" class="detailNotice" role="status">
+        {{
+          valid
+            ? '更新中断，已保留上次数据'
+            : detail
+              ? '以下统计截至 ' + s.score(displayed) + '，等待明细同步'
+              : '本场明细暂未同步'
+        }}<button v-if="!busy" @click="load">重试</button>
+      </div>
+      <section id="overview" class="report">
+        <Report :game="displayed" :detail="detail" :busy="busy" @retry="load" />
+      </section>
+      <TeamComparison id="compare" :game="displayed" :detail="detail" :busy="busy" @retry="load" />
+      <BoxPlayers id="players" :game="displayed" :detail="detail" :busy="busy" @retry="load" />
+    </template>
+    <div id="recent" class="twocol"><Recent v-for="n in [g.a, g.b]" :key="n" :id="n" :except="g.id" /></div>
     <dialog id="channels" ref="dialog">
       <div class="row">
         <h2>观赛渠道</h2>
@@ -110,3 +168,57 @@ function retry() {
     <button class="pill" @click="retry">重新同步</button>
   </div>
 </template>
+<style scoped>
+#view.page-game .summary:has(+ .matchNav) {
+  padding-bottom: 0;
+}
+.matchNav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 0.75vw, 15px);
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  padding: 8px 0 12px;
+  margin-bottom: 8px;
+  transition: background 0.2s;
+}
+.matchNav.pinned {
+  background: #0b1627f7;
+  box-shadow: 0 8px 24px #030a1626;
+  border-radius: 0 0 20px 20px;
+}
+.matchNav button {
+  font-weight: 650;
+  background: #12243fc9;
+  color: #d1e5ff;
+  border: 1px solid #ffffff26;
+  min-height: 42px;
+  padding-inline: clamp(12px, 1.2vw, 22px);
+  white-space: nowrap;
+  transition:
+    background 0.22s,
+    color 0.22s;
+}
+.matchNav button:hover {
+  background: #355776;
+}
+.matchNav button[aria-current] {
+  background: #ecf7ff;
+  color: #0b1829;
+}
+.detailNotice {
+  color: #ffcb78;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+@media (max-width: 1160px) {
+  .matchNav button {
+    padding-inline: 9px;
+    font-size: 15px;
+  }
+}
+</style>

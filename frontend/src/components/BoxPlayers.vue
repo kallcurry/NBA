@@ -55,6 +55,7 @@ function shooting(m: number | null | undefined, n: number | null | undefined) {
   <section class="box boxPlayers">
     <div class="row">
       <div class="sides">
+        <h2>球员数据</h2>
         <button
           v-for="(id, i) in [game.a, game.b]"
           :key="id"
@@ -62,6 +63,7 @@ function shooting(m: number | null | undefined, n: number | null | undefined) {
           @click="selectTeam(i)"
         >
           <img :src="`/teams/${id}.svg`" alt="" />{{ club(id).name }}
+          <b>{{ i === 0 ? game.AwayTeam.Score : game.HomeTeam.Score }}</b>
         </button>
       </div>
       <span v-if="players.length"
@@ -115,20 +117,12 @@ function shooting(m: number | null | undefined, n: number | null | undefined) {
 }
 .boxPlayers > .row {
   position: sticky;
-  top: 0;
+  top: 62px;
   z-index: 3;
   background: #162338f5;
   min-height: 55px;
   border-radius: 14px;
   padding-inline: 12px;
-}
-.shell.scrolled .boxPlayers > .row {
-  padding-inline: 145px 155px;
-}
-@media (max-width: 1100px) {
-  .shell.scrolled .boxPlayers > .row > span {
-    display: none;
-  }
 }
 .sides,
 .sides button,
@@ -137,6 +131,9 @@ function shooting(m: number | null | undefined, n: number | null | undefined) {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+.sides h2 {
+  margin: 0 8px 0 0 !important;
 }
 .sides button {
   background: #13243aba;
@@ -169,7 +166,7 @@ small {
 }
 .columns {
   position: sticky;
-  top: 55px;
+  top: 117px;
   z-index: 2;
   background: #162338fa;
   border-radius: 12px;

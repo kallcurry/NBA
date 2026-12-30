@@ -98,6 +98,30 @@ func parseRecap(raw []byte, id string) (Recap, error) {
 	}
 	return r, nil
 }
+
+// Keep independent sections only for the same matchup and score snapshot.
+func fillMissing(r *Recap, old Recap) {
+	if r.Away.TeamID != old.Away.TeamID || r.Home.TeamID != old.Home.TeamID || r.Away.Score != old.Away.Score || r.Home.Score != old.Home.Score {
+		return
+	}
+	if len(r.Events) == 0 {
+		r.Events = old.Events
+	}
+	fill := func(side *GameSide, prior GameSide) {
+		if side.Statistics == nil {
+			side.Statistics = prior.Statistics
+		}
+		if len(side.Players) == 0 {
+			side.Players = prior.Players
+		}
+		if side.Inactives == nil {
+			side.Inactives = prior.Inactives
+		}
+	}
+	fill(&r.Away, old.Away)
+	fill(&r.Home, old.Home)
+}
+
 func (a *App) Recap(slug string) (Recap, error) {
 	if !matchupID.MatchString(slug) {
 		return Recap{}, errors.New("invalid matchup")
@@ -109,7 +133,7 @@ func (a *App) Recap(slug string) (Recap, error) {
 		var buf []byte
 		if db.QueryRow("SELECT payload FROM recaps WHERE id=?", id).Scan(&buf) == nil && json.Unmarshal(buf, &cached) == nil {
 			ttl := 8 * time.Second
-			if cached.Final && len(cached.Events) > 0 && len(cached.Away.Players) > 0 && len(cached.Home.Players) > 0 {
+			if cached.Final && cached.Away.Statistics != nil && cached.Home.Statistics != nil && len(cached.Events) > 0 && len(cached.Away.Players) > 0 && len(cached.Home.Players) > 0 {
 				ttl = 12 * time.Hour
 			}
 			if age := time.Since(cached.At); age >= 0 && age < ttl {
@@ -124,6 +148,7 @@ func (a *App) Recap(slug string) (Recap, error) {
 		}
 		return Recap{}, err
 	}
+	fillMissing(&r, cached)
 	if db != nil {
 		if buf, e := json.Marshal(r); e == nil {
 			_, _ = db.Exec("INSERT OR REPLACE INTO recaps(id,payload) VALUES(?,?)", id, buf)

@@ -7,13 +7,13 @@
 <p align="center">给 NBA 球迷的桌面记分牌。按北京时间查赛程，同屏追两场，赛后看分差。</p>
 
 <p align="center">
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.4/Courtside-windows-amd64.zip"><strong>下载 Windows 版 · ZIP</strong></a>　｜　
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.4/Courtside-linux-amd64.deb"><strong>下载 Linux 版 · DEB</strong></a>
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.5/Courtside-windows-amd64.zip"><strong>下载 Windows 版 · ZIP</strong></a>　｜　
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.5/Courtside-linux-amd64.deb"><strong>下载 Linux 版 · DEB</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/kallcurry/NBA/releases/tag/v2.0.0-beta.4">2.0 Beta 4 发布说明</a> ·
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.4/SHA256SUMS">校验文件</a> ·
+  <a href="https://github.com/kallcurry/NBA/releases/tag/v2.0.0-beta.5">2.0 Beta 5 发布说明</a> ·
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.5/SHA256SUMS">校验文件</a> ·
   <a href="https://github.com/kallcurry/NBA/issues">反馈问题</a>
 </p>
 
@@ -33,11 +33,11 @@
 - **球队与季后赛**　点队名查看赛季表现、当前阵容与近期比赛。选择位置筛选球员，点卡片查看资料和收藏。季后赛晋级图从两侧连到总决赛，悬停查看晋级路线，附加赛可单独切换。
 - **双场追踪**　按 <kbd>D</kbd> 并排查看两场比赛的比分和节次，点击标题旁的队标切换对阵。
 - **本场球员**　比赛开始后，进入详情可切换两队，查看出场时间、得分与其他技术统计。点击球员展开投篮、三分和罚球。未登场和未激活球员分开标明。
-- **赛后复盘**　打开「图文 / 数据」，悬停查看得分回合，切换全场、当前节和末两分钟，向下查看分节与投篮、篮板等技术统计。打算晚点看回放时，可提前在「我的」开启防剧透，隐藏比分。
+- **赛后复盘**　进入比赛即可查看比分走势。悬停查看得分回合，切换全场、当前节和末两分钟，点击分节得分、球队对比或球员数据可在同一页快速定位。打算晚点看回放时，可提前在「我的」开启防剧透，隐藏比分。
 
-[球队排名](https://github.com/kallcurry/NBA/blob/main/docs/standings.png) · [季后赛](https://github.com/kallcurry/NBA/blob/main/docs/playoffs.png) · [首页预览](https://github.com/kallcurry/NBA/blob/main/docs/desktop.png) · [双场追踪预览](https://github.com/kallcurry/NBA/blob/main/docs/dual.png) · [逐节回顾预览](https://github.com/kallcurry/NBA/blob/main/docs/recap.png)
+[球队排名](https://github.com/kallcurry/NBA/blob/main/docs/standings.png) · [季后赛](https://github.com/kallcurry/NBA/blob/main/docs/playoffs.png) · [首页预览](https://github.com/kallcurry/NBA/blob/main/docs/desktop.png) · [双场追踪预览](https://github.com/kallcurry/NBA/blob/main/docs/dual.png) · [比分走势](https://github.com/kallcurry/NBA/blob/main/docs/recap.png)
 
-[比赛日历](./docs/calendar.png) · [球队阵容](./docs/roster.png) · [球员技术统计](./docs/players.png)
+[比赛日历](./docs/calendar.png) · [球队阵容](./docs/roster.png) · [球队对比](./docs/comparison.png) · [球员技术统计](./docs/players.png)
 
 ## 快捷键
 

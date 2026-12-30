@@ -80,7 +80,6 @@ test('responsive layout, previews and in-app recap', async ({ page: p }) => {
   await p.locator('.ticket').first().hover()
   await expect(p.locator('.feature')).toContainText('老鹰')
   await p.locator('.ticket').first().click()
-  await p.locator('[data-report]').click()
   await expect(p.locator('canvas')).toBeVisible()
   await expect(p.getByText('节末分差', { exact: true })).toBeVisible()
   await expect(p.locator('.period')).toHaveCount(4)
@@ -288,4 +287,96 @@ test('first-round winners advance along the correct conference path', async () =
   )
   expect(tree.sides[0].levels[1][0].map((t) => t.id)).toEqual([seeds[7], 0])
   expect(tree.champ.id).toBe(0)
+})
+
+test('scores, comparison and both rosters coexist through navigation and a failed refresh', async ({
+  page: p,
+}) => {
+  let offline = false
+  const side = (id: number) => ({
+    TeamID: 1610612700 + id,
+    Score: 100,
+    Statistics: { Assists: id - 10 },
+    Players: [{ PersonID: id, FamilyName: 'Guard', Statistics: { Minutes: '22:12', Points: id } }],
+  })
+  await p.route('**/api/recap/*', (r) =>
+    offline
+      ? r.fulfill({ status: 503 })
+      : r.fulfill({
+          json: {
+            Away: side(37),
+            Home: side(38),
+            Final: false,
+            Events: Array.from({ length: 100 }, (_, i) => ({
+              Period: Math.floor(i / 25) + 1,
+              Clock: 'PT' + String(11 - Math.floor((i % 25) / 3)).padStart(2, '0') + 'M00S',
+              PlayerName: 'Guard',
+              ScoreAway: String(2 * Math.ceil((i + 1) / 2)),
+              ScoreHome: String(2 * Math.floor((i + 1) / 2)),
+            })),
+          },
+        }),
+  )
+  await p.locator('.feature').click()
+  await expect(p.locator('.insights')).toBeInViewport()
+  await p.getByRole('button', { name: '第4节', exact: true }).click()
+  const check = async () => {
+    await expect(p.locator('.duel strong')).toContainText(/100.*100/)
+    await expect(p.locator('.momentum canvas')).toBeVisible()
+    await expect(p.locator('.chips .on')).toHaveText('第4节')
+    await expect(p.locator('#quarters .period')).toHaveCount(4)
+    await expect(p.locator('#compare .boxRow')).toHaveCount(11)
+    await expect(p.locator('#compare .boxRow').first().locator('b')).toHaveText(['100', '100'])
+    await expect(p.locator('#compare .boxRow').filter({ hasText: '助攻' }).locator('b')).toHaveText([
+      '27',
+      '28',
+    ])
+    await expect(p.locator('#players .pts')).toHaveText('38')
+  }
+  await p.locator('[data-players]').click()
+  await expect(p.locator('#players .pts')).toBeInViewport()
+  await expect(p.locator('#players .pts')).toHaveText('37')
+  await p.locator('.sides button').last().click()
+  await p.locator('.line button').first().click()
+  await check()
+  await p.getByRole('button', { name: '球队对比', exact: true }).click()
+  await expect(p.locator('#comparison-title')).toBeInViewport()
+  offline = true
+  await p.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(p.locator('.detailNotice')).toContainText('保留')
+  await check()
+  await p.route('**/api/board?*', (r) => r.fulfill({ json: { Date: today(), Games: [], Stale: true } }))
+  await p.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(p.locator('.warn')).toBeVisible()
+  await check()
+  offline = false
+  await p.locator('.detailNotice button').click()
+  await expect(p.locator('.detailNotice')).toHaveCount(0)
+  await p.locator('[data-report]').click()
+  await expect(p.locator('.duel strong')).toBeInViewport()
+  await check()
+  await p.route('**/api/board?*', (r) =>
+    r.fulfill({
+      json: {
+        Date: today(),
+        Games: [
+          {
+            GameID: today().replaceAll('-', '') + '00',
+            GameTimeUTC: today() + 'T00:00:00Z',
+            GameStatus: 2,
+            GameClock: 'PT00M31S',
+            Period: 4,
+            AwayTeam: { ...side(37), Score: 102 },
+            HomeTeam: side(38),
+          },
+        ],
+      },
+    }),
+  )
+  await p.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect(p.locator('.duel strong')).toContainText('102')
+  await expect(p.locator('.detailNotice')).toContainText('截至 100 – 100')
+  await expect(p.locator('#players .pts')).toHaveText('38')
+  await expect(p.locator('#compare .boxRow').first().locator('b')).toHaveText(['100', '100'])
+  await expect(p.locator('.momentum canvas')).toBeVisible()
 })

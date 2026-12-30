@@ -4,7 +4,6 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
 import Home from './views/Home.vue'
 import Teams from './views/Teams.vue'
-import Match from './views/Match.vue'
 import Dual from './views/Dual.vue'
 import Me from './views/Me.vue'
 import Leaders from './views/Leaders.vue'
@@ -18,7 +17,7 @@ const router = createRouter({
     { path: '/teams', component: Teams },
     { path: '/playoffs', component: Teams },
     { path: '/team/:id', component: Teams },
-    { path: '/game/:id', component: Match },
+    { path: '/game/:id', component: () => import('./views/Match.vue') },
     { path: '/dual', component: Dual },
     { path: '/me', component: Me },
     { path: '/leaders', component: Leaders },

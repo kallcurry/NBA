@@ -6,7 +6,6 @@ import { GridComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { club, type Game } from '../api'
 import { useStore } from '../store'
-import TeamLink from './TeamLink.vue'
 use([LineChart, GridComponent, TooltipComponent, CanvasRenderer])
 const props = defineProps<{ game: Game; detail?: Recap; busy: boolean }>(),
   s = useStore(),
@@ -62,32 +61,14 @@ const keyPlay = computed(
   () => [...stats.value.plays].reverse().find((p) => p.flip) || stats.value.plays.at(-1),
 )
 const name = (a: boolean) => club(a ? props.game.a : props.game.b).name
-const compare = [
-  ['投篮', 'FieldGoalsMade', 'FieldGoalsAttempted'],
-  ['三分', 'ThreePointersMade', 'ThreePointersAttempted'],
-  ['罚球', 'FreeThrowsMade', 'FreeThrowsAttempted'],
-  ['篮板', 'ReboundsTotal'],
-  ['前场篮板', 'ReboundsOffensive'],
-  ['助攻', 'Assists'],
-  ['抢断', 'Steals'],
-  ['盖帽', 'Blocks'],
-  ['失误', 'Turnovers'],
-  ['犯规', 'FoulsPersonal'],
-]
-function boxStat(away: boolean, field: string, total?: string) {
-  const side = away ? valid.value?.Away : valid.value?.Home
-  const st = side?.Statistics
-  if (!st) return '—'
-  return total
-    ? st[field] +
-        '/' +
-        st[total] +
-        (st[total] ? ' · ' + ((100 * st[field]) / st[total]).toFixed(1) + '%' : '')
-    : st[field]
-}
 let plot: ECharts | undefined, observer: ResizeObserver | undefined
 function render() {
-  if (!chart.value) return
+  if (!chart.value) {
+    observer?.disconnect()
+    plot?.dispose()
+    plot = undefined
+    return
+  }
   if (!plot) {
     plot = init(chart.value)
     observer = new ResizeObserver(() => plot?.resize())
@@ -174,7 +155,7 @@ function render() {
 }
 onMounted(render)
 watch(
-  [periods, stats, range],
+  [() => JSON.stringify([periods.value, valid.value?.Events, props.game.Period, props.game.done]), range],
   () => {
     point.value = -1
     render()
@@ -233,7 +214,7 @@ onBeforeUnmount(() => {
       </aside>
     </div>
   </div>
-  <div class="twocol recapBox" v-if="periods.length">
+  <div id="quarters" class="twocol recapBox" v-if="periods.length">
     <div class="box">
       <h2>逐节回顾</h2>
       <div v-for="p in periods" :key="p.label" class="period">
@@ -256,22 +237,10 @@ onBeforeUnmount(() => {
       </div>
     </div>
   </div>
-  <div v-else-if="!full" class="box">分节数据暂未更新</div>
-  <div class="box compare" v-if="valid?.Away.Statistics && valid?.Home.Statistics">
-    <div class="row">
-      <TeamLink :id="game.a" />
-      <h2>技术统计</h2>
-      <TeamLink :id="game.b" />
-    </div>
-    <div class="boxRow" v-for="[label, key, total] in compare" :key="key">
-      <b>{{ boxStat(true, key, total) }}</b><span>{{ label }}</span
-      ><b>{{ boxStat(false, key, total) }}</b>
-    </div>
-  </div>
+  <div v-else id="quarters" class="box">分节数据暂未更新</div>
 </template>
 <style scoped>
-#view .box.momentum,
-#view .box.compare {
+#view .box.momentum {
   margin-bottom: var(--space);
 }
 .momentum .chips {
@@ -351,18 +320,5 @@ aside b {
 }
 .syncRecap {
   color: #a2d4ff;
-}
-.boxRow {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  text-align: center;
-  border-top: 1px solid #ffffff12;
-  padding: 11px 0;
-}
-.boxRow b:first-child {
-  color: #92dfff;
-}
-.boxRow b:last-child {
-  color: #ffc07a;
 }
 </style>

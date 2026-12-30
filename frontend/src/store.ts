@@ -88,7 +88,13 @@ export const useStore = defineStore('courtside', () => {
     const job = fetchBoard(d)
       .then((b) => {
         if (b.Date !== d) throw Error('date')
-        boards.set(d, { games: b.Games.map((g) => normalize(g, d)), at: b.At, stale: b.Stale })
+        const games = b.Games.map((g) => normalize(g, d))
+        const previous = boards.get(d)
+        if (b.Stale && previous) {
+          const seen = new Set(games.map((g) => g.id))
+          games.push(...previous.games.filter((g) => !seen.has(g.id)))
+        }
+        boards.set(d, { games, at: b.Stale && !b.Games.length ? previous?.at : b.At, stale: b.Stale })
       })
       .catch(() => {
         boards.set(d, { ...(boards.get(d) || { games: [] }), stale: true })
