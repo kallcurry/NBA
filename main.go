@@ -38,7 +38,7 @@ type App struct {
 
 func (a *App) Board(date string) (Board, error) {
 	day, err := time.ParseInLocation(time.DateOnly, date, beijing)
-	if err != nil || time.Since(day).Abs() > 40*24*time.Hour {
+	if err != nil || day.Year() < 1 {
 		return Board{}, errors.New("invalid day")
 	}
 	return a.scores.board(day), nil
@@ -59,6 +59,7 @@ func (a *App) OpenChannel(id string) error {
 func (a *App) serve(assets fs.FS) error {
 	const host = "127.0.0.1:45327"
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /headshots/", a.headshot)
 	mux.Handle("GET /", http.FileServer(http.FS(assets)))
 	mux.HandleFunc("GET /api/recap/{slug}", func(w http.ResponseWriter, r *http.Request) {
 		report, e := a.Recap(r.PathValue("slug"))
@@ -144,7 +145,7 @@ func main() {
 	err = wails.Run(&options.App{
 		Title: "Courtside", Width: 1320, Height: 836, MinWidth: 960, MinHeight: 640,
 		Frameless: true, BackgroundColour: options.NewRGBA(8, 12, 21, 0),
-		AssetServer: &assetserver.Options{Assets: assets},
+		AssetServer: &assetserver.Options{Assets: assets, Handler: http.HandlerFunc(app.headshot)},
 		OnStartup:   func(ctx context.Context) { app.ctx = ctx },
 		Bind:        []interface{}{app},
 		Linux:       &linux.Options{Icon: icon, ProgramName: "courtside", WindowIsTranslucent: true, WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand},

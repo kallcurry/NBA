@@ -19,6 +19,7 @@ type SeriesGame struct {
 	A, B, AScore, BScore, Status int
 }
 type Record struct {
+	Roster                             []Member
 	ID, Rank, Wins, Losses             int
 	Season                             string
 	Points, Allowed, Rebounds, Assists *float64
@@ -28,7 +29,8 @@ type Record struct {
 	Stale                              bool
 }
 type teamPage struct {
-	Info struct {
+	Roster []Member
+	Info   struct {
 		ID     int    `json:"TEAM_ID"`
 		Season string `json:"SEASON_YEAR"`
 		Rank   int    `json:"CONF_RANK"`
@@ -66,6 +68,13 @@ func parseTeam(raw []byte, id int) (Record, error) {
 		return Record{}, errors.New("invalid NBA team")
 	}
 	r := Record{ID: id, Season: i.Season, Rank: i.Rank, Wins: i.W, Losses: i.L, Points: t.Ranks.Points, Allowed: t.Ranks.Allowed, Rebounds: t.Ranks.Rebounds, Assists: t.Ranks.Assists, At: time.Now().UTC()}
+	seen := make(map[int]bool)
+	for _, p := range t.Roster {
+		if p.TeamID == i.ID && p.ID > 0 && p.Name != "" && !seen[p.ID] {
+			r.Roster = append(r.Roster, p)
+			seen[p.ID] = true
+		}
+	}
 	for _, g := range t.Schedule {
 		if !gameID.MatchString(g.GameID) || g.GameID[3:5] != i.Season[2:4] {
 			continue
@@ -100,7 +109,7 @@ func (a *App) Profile(id int) (Record, error) {
 	var cached Record
 	if db != nil {
 		var data []byte
-		if db.QueryRow("SELECT payload FROM profiles WHERE id=?", id).Scan(&data) == nil && json.Unmarshal(data, &cached) == nil && cached.ID == id && time.Since(cached.At) >= 0 && time.Since(cached.At) < 30*time.Minute {
+		if db.QueryRow("SELECT payload FROM profiles WHERE id=?", id).Scan(&data) == nil && json.Unmarshal(data, &cached) == nil && cached.ID == id && len(cached.Roster) > 0 && time.Since(cached.At) >= 0 && time.Since(cached.At) < 30*time.Minute {
 			return cached, nil
 		}
 	}

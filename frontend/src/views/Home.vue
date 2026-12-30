@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useStore } from '../store'
 import Lights from '../components/Lights.vue'
-import { club } from '../api'
+import { club, today } from '../api'
 import DatePicker from '../components/DatePicker.vue'
 import Portrait from '../components/Portrait.vue'
 import Book from '../components/Book.vue'
@@ -105,6 +105,7 @@ onMounted(() => {
   window.addEventListener('resize', sized)
 })
 onUnmounted(() => {
+  observer.disconnect()
   window.removeEventListener('keydown', key)
   window.removeEventListener('resize', sized)
   clearTimeout(hover)
@@ -144,7 +145,9 @@ onUnmounted(() => {
                 ? '赛程暂时不可用'
                 : s.mine
                   ? '暂无关注球队的比赛'
-                  : '当天没有比赛'
+                  : s.day > today()
+                    ? '当天暂无已公布的比赛'
+                    : '当天没有比赛'
           }}
         </div>
       </div>

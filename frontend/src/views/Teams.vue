@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Trophy, ListOrdered, Activity, ArrowUpRight } from '@lucide/vue'
 import { useSeason, pct } from '../season'
@@ -7,11 +7,21 @@ import { club } from '../api'
 import FollowStar from '../components/FollowStar.vue'
 import Recent from '../components/Recent.vue'
 import Bracket from '../components/Bracket.vue'
+import DatePicker from '../components/DatePicker.vue'
+import { useStore } from '../store'
+import Roster from '../components/Roster.vue'
 const route = useRoute(),
   id = Number(route.params.id),
   s = useSeason(),
   r = computed(() => s.get(id)),
   play = route.path === '/playoffs'
+const schedule = useStore()
+watch(
+  () => schedule.day,
+  () => {
+    if (club(id)) schedule.loadWeek()
+  },
+)
 const fields = { Points: '得分', Allowed: '失分', Rebounds: '篮板', Assists: '助攻' } as const
 const stat = (n: number | null | undefined) => (n == null ? '—' : n.toFixed(1))
 const reload = () => s.refresh(id)
@@ -33,6 +43,7 @@ onUnmounted(() => clearInterval(interval))
       class="pending"
       >同步中 {{ s.records.size }} / 30</span
     >
+    <FollowStar v-if="club(id)" :id="id" />
     <div v-if="!club(id)" class="segments">
       <RouterLink to="/teams"><ListOrdered :size="19" />排名</RouterLink
       ><RouterLink to="/playoffs"><Trophy :size="18" />季后赛</RouterLink>
@@ -59,9 +70,11 @@ onUnmounted(() => clearInterval(interval))
         </div>
       </div>
     </div>
+    <Roster :id="id" :players="r?.Roster || []" :busy="s.busy" />
     <div class="row recentHead">
-      <h2>近期比赛</h2>
-      <div v-if="r?.LastTen?.length" class="lastTen">
+      <h2>球队赛程</h2>
+      <DatePicker />
+      <div v-if="r?.LastTen?.length && !schedule.prefs.privacy" class="lastTen">
         <Activity :size="19" />近 {{ r.LastTen.length }} 场
         <i v-for="(won, i) in r.LastTen" :key="i" :class="{ won }">{{ won ? '胜' : '负' }}</i>
       </div>

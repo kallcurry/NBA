@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, defineAsyncComponent } from 'vue'
+import { computed, ref, defineAsyncComponent, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useStore } from '../store'
 import Lights from '../components/Lights.vue'
@@ -7,12 +7,42 @@ import { openChannel, dateText, club } from '../api'
 import TeamLink from '../components/TeamLink.vue'
 import Book from '../components/Book.vue'
 import Recent from '../components/Recent.vue'
+import { recap, type Recap } from '../recap'
+import BoxPlayers from '../components/BoxPlayers.vue'
 const Report = defineAsyncComponent(() => import('../components/Report.vue'))
 const id = String(useRoute().params.id),
   s = useStore(),
   g = computed(() => s.byID(id)),
-  expanded = ref(false),
+  panel = ref<'report' | 'players' | 'recent'>('players'),
   dialog = ref<HTMLDialogElement>()
+const detail = ref<Recap>(),
+  busy = ref(false)
+const valid = computed(() =>
+  g.value &&
+  detail.value?.Away.Score === g.value.AwayTeam.Score &&
+  detail.value?.Home.Score === g.value.HomeTeam.Score
+    ? detail.value
+    : undefined,
+)
+async function load() {
+  const match = g.value
+  if (!match || busy.value || match.GameStatus === 1 || s.prefs.privacy || panel.value === 'recent') return
+  busy.value = true
+  try {
+    detail.value = await recap(match)
+  } catch {
+    if (match.live) detail.value = undefined
+  } finally {
+    busy.value = false
+  }
+}
+watch(
+  [g, panel, () => s.prefs.privacy],
+  () => {
+    if (!valid.value || g.value?.live || !valid.value.Final) load()
+  },
+  { immediate: true },
+)
 async function open(key: 'nba' | 'qq') {
   dialog.value?.close()
   try {
@@ -36,18 +66,36 @@ function retry() {
         ><TeamLink :id="g.b" />
       </div>
       <div class="row">
-        <Book :g="g" /><button
-          class="pill reportBtn"
-          data-report
-          v-if="g.GameStatus > 1 && !s.prefs.privacy"
-          @click="expanded = !expanded"
-        >
-          {{ expanded ? '收起图文' : '图文 / 数据' }}</button
-        ><button class="pill" @click="dialog?.showModal()">观赛渠道</button>
+        <Book :g="g" />
+        <template v-if="g.GameStatus > 1 && !s.prefs.privacy">
+          <button
+            class="pill"
+            data-players
+            :class="{ reportBtn: panel === 'players' }"
+            @click="panel = 'players'"
+          >
+            球员数据
+          </button>
+          <button
+            class="pill"
+            data-report
+            :class="{ reportBtn: panel === 'report' }"
+            @click="panel = 'report'"
+          >
+            图文 / 数据
+          </button>
+          <button class="pill" :class="{ reportBtn: panel === 'recent' }" @click="panel = 'recent'">
+            近期比赛
+          </button>
+        </template>
+        <button class="pill" @click="dialog?.showModal()">观赛渠道</button>
       </div>
     </div>
-    <section class="report" v-if="expanded && !s.prefs.privacy"><Report :game="g" /></section>
-    <div class="twocol"><Recent v-for="n in [g.a, g.b]" :key="n" :id="n" :except="g.id" /></div>
+    <section class="report" v-if="g.GameStatus > 1 && !s.prefs.privacy && panel !== 'recent'">
+      <BoxPlayers v-if="panel === 'players'" :game="g" :detail="valid" :busy="busy" @retry="load" />
+      <Report v-else :game="g" :detail="valid" :busy="busy" @retry="load" />
+    </section>
+    <div v-else class="twocol"><Recent v-for="n in [g.a, g.b]" :key="n" :id="n" :except="g.id" /></div>
     <dialog id="channels" ref="dialog">
       <div class="row">
         <h2>观赛渠道</h2>

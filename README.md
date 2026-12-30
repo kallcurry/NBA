@@ -7,13 +7,13 @@
 <p align="center">给 NBA 球迷的桌面记分牌。按北京时间查赛程，同屏追两场，赛后看分差。</p>
 
 <p align="center">
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.3/Courtside-windows-amd64.zip"><strong>下载 Windows 版 · ZIP</strong></a>　｜　
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.3/Courtside-linux-amd64.deb"><strong>下载 Linux 版 · DEB</strong></a>
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.4/Courtside-windows-amd64.zip"><strong>下载 Windows 版 · ZIP</strong></a>　｜　
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.4/Courtside-linux-amd64.deb"><strong>下载 Linux 版 · DEB</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/kallcurry/NBA/releases/tag/v2.0.0-beta.3">2.0 Beta 3 发布说明</a> ·
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.3/SHA256SUMS">校验文件</a> ·
+  <a href="https://github.com/kallcurry/NBA/releases/tag/v2.0.0-beta.4">2.0 Beta 4 发布说明</a> ·
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.4/SHA256SUMS">校验文件</a> ·
   <a href="https://github.com/kallcurry/NBA/issues">反馈问题</a>
 </p>
 
@@ -28,13 +28,16 @@
 
 ## 比赛日
 
-- **选场**　正在进行的比赛优先，同组按开赛时间排列。悬停比赛卡预览双方球员，点击进入详情。点击日期查看今天前后三天的赛程。
+- **选场**　正在进行的比赛优先，同组按开赛时间排列。悬停比赛卡预览双方球员，点击进入详情。点击日期打开月历，翻月、切换年份或输入日期。左右箭头逐日切换，「今天」回到当日。未公布的赛程无法提前查询。
 - **追主队**　在「球队」点击星标关注主队，回到首页选「我的球队」。预约后，可提前 5、15 或 30 分钟收到应用内提醒，需保持应用运行。
-- **球队与季后赛**　在东西部排名里点击球队，查看赛季胜率、场均得失分、篮板、助攻和最近十场。季后赛面板在暂无系列赛时按当前排名推演。
+- **球队与季后赛**　点队名查看赛季表现、当前阵容与近期比赛。选择位置筛选球员，点卡片查看资料和收藏。季后赛晋级图从两侧连到总决赛，悬停查看晋级路线，附加赛可单独切换。
 - **双场追踪**　按 <kbd>D</kbd> 并排查看两场比赛的比分和节次，点击标题旁的队标切换对阵。
+- **本场球员**　比赛开始后，进入详情可切换两队，查看出场时间、得分与其他技术统计。点击球员展开投篮、三分和罚球。未登场和未激活球员分开标明。
 - **赛后复盘**　打开「图文 / 数据」，悬停查看得分回合，切换全场、当前节和末两分钟，向下查看分节与投篮、篮板等技术统计。打算晚点看回放时，可提前在「我的」开启防剧透，隐藏比分。
 
 [球队排名](https://github.com/kallcurry/NBA/blob/main/docs/standings.png) · [季后赛](https://github.com/kallcurry/NBA/blob/main/docs/playoffs.png) · [首页预览](https://github.com/kallcurry/NBA/blob/main/docs/desktop.png) · [双场追踪预览](https://github.com/kallcurry/NBA/blob/main/docs/dual.png) · [逐节回顾预览](https://github.com/kallcurry/NBA/blob/main/docs/recap.png)
+
+[比赛日历](./docs/calendar.png) · [球队阵容](./docs/roster.png) · [球员技术统计](./docs/players.png)
 
 ## 快捷键
 
@@ -54,7 +57,7 @@
 - **动效**　在「我的」开启「减少动效」可关闭入场动画与动态背景。
 - **比分更新**　赛程来自 [NBA 比赛页](https://www.nba.com/games)。每轮请求完成 10 秒后再同步，切回窗口或重新联网会立即查询。数据源可能有延迟，看到「离线缓存」时，显示的是上次成功获取的比分。
 - **图文和榜单**　得分走势来自 NBA 比赛详情，按比分变化计算交替领先、战平、最大领先和最长连续得分。逐回合未同步或与比分不符时只展示分节数据。数据榜可按得分、篮板、助攻、抢断和盖帽排序，范围限于所选比赛日各队的代表球员。
-- **本机保存**　关注的球队、收藏的球员、预约和偏好都留在当前设备。Beta 3 更换了桌面运行环境，旧版关注和预约可能需要重新设置。
+- **本机保存**　关注的球队、收藏的球员、预约和偏好都留在当前设备。Beta 2 及更早版本升级后，可能需要重新设置关注和预约。
 
 <details>
 <summary><strong>从源码构建</strong></summary>

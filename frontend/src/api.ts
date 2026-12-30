@@ -37,7 +37,7 @@ interface Board {
   Games: WireGame[]
 }
 interface Native {
-  Recap(slug:string):Promise<import("./recap").Recap>
+  Recap(slug: string): Promise<import('./recap').Recap>
   Profile(id: number): Promise<import('./season').Standing>
   Board(day: string): Promise<Board>
   OpenChannel(name: string): Promise<void>
@@ -56,7 +56,14 @@ declare global {
 }
 export const bj = (ms: number) => new Date(ms + 28800000).toISOString()
 export const today = (i = 0) => bj(Date.now() + 86400000 * i).slice(0, 10)
-export const dateText = (d: string) => Number(d.slice(5, 7)) + ' 月 ' + Number(d.slice(-2)) + ' 日'
+export const offsetDay = (d: string, n: number) =>
+  new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10)
+export const dateText = (d: string) =>
+  (d.slice(0, 4) === today().slice(0, 4) ? '' : d.slice(0, 4) + ' 年 ') +
+  Number(d.slice(5, 7)) +
+  ' 月 ' +
+  Number(d.slice(-2)) +
+  ' 日'
 export function normalize(g: WireGame, date: string): Game {
   const start = Date.parse(g.GameTimeUTC)
   return {

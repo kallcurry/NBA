@@ -24,6 +24,6 @@ const games = computed(() =>
         ></RouterLink
       ></template
     >
-    <p v-if="!games.length">{{ s.weekBusy ? '查询中…' : '近期暂无其他比赛' }}</p>
+    <p v-if="!games.length">{{ s.weekBusy ? '查询中…' : '所选日期前后三天暂无其他比赛' }}</p>
   </div>
 </template>

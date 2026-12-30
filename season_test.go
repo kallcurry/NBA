@@ -32,7 +32,7 @@ func TestSQLiteReopen(t *testing.T) {
 	if _, ok := f.day("2026-12-29"); !ok {
 		t.Fatal("fetch failed")
 	}
-	record, _ := json.Marshal(Record{ID: 44, Rank: 11, Season: "2026-27", At: time.Now()})
+	record, _ := json.Marshal(Record{ID: 44, Rank: 11, Roster: []Member{{ID: 1234}}, Season: "2026-27", At: time.Now()})
 	if _, err = db.Exec("INSERT INTO profiles VALUES(44,?)", record); err != nil {
 		t.Fatal(err)
 	}
@@ -81,5 +81,30 @@ func TestRecapConsistency(t *testing.T) {
 	}
 	if _, err := parseRecap([]byte(header+first+tail), "0022600463"); err == nil {
 		t.Fatal("wrong match accepted")
+	}
+}
+
+func TestProfilesAndPlayers(t *testing.T) {
+	data := []byte(`<script id="__NEXT_DATA__">{"props":{"pageProps":{"team":{"info":{"TEAM_ID":1610612744,"SEASON_YEAR":"2026-27"},"roster":[{"TeamID":1610612744,"PLAYER_ID":123,"PLAYER":"First","NUM":"00","POSITION":"G"},{"TeamID":1610612744,"PLAYER_ID":123,"PLAYER":"First"},{"TeamID":1610612741,"PLAYER_ID":234,"PLAYER":"Other"}]}}}}</script>`)
+	r, e := parseTeam(data, 44)
+	if e != nil || len(r.Roster) != 1 || r.Roster[0].Number != "00" || r.Roster[0].Position != "G" {
+		t.Fatal(r, e)
+	}
+	score := []byte(`<script id="__NEXT_DATA__">{"props":{"pageProps":{"game":{"gameId":"0022600462","gameStatus":3,"awayTeam":{"players":[{"personId":12,"statistics":{"minutes":"12:03","points":0}},{"personId":13,"comment":"DNP","statistics":{"minutes":""}}],"inactives":[{"personId":14}]}}}}}</script>`)
+	v, e := parseRecap(score, "0022600462")
+	if e != nil || len(v.Away.Players) != 2 || v.Away.Players[0].Statistics.Points == nil || *v.Away.Players[0].Statistics.Points != 0 || v.Away.Players[1].Statistics.Points != nil || len(v.Away.Inactives) != 1 {
+		t.Fatal(v, e)
+	}
+}
+func TestCalendarSpan(t *testing.T) {
+	app := App{scores: &feed{cache: map[string]snapshot{}, fetch: func(string) ([]Game, error) { return nil, nil }}}
+	for _, d := range []string{"2024-02-29", "2027-03-05", "2031-01-01"} {
+		b, e := app.Board(d)
+		if e != nil || b.Date != d || b.Stale {
+			t.Fatal(b, e)
+		}
+	}
+	if _, e := app.Board("2025-02-29"); e == nil {
+		t.Fatal("invalid calendar date")
 	}
 }

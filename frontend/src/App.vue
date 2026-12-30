@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from './store'
+import { ChevronLeft } from '@lucide/vue'
 import Arena from './components/Arena.vue'
 import { motion } from 'motion-v'
 const s = useStore(),
@@ -85,9 +86,24 @@ onMounted(() => {
 })
 </script>
 <template>
-  <div class="shell" :class="{ desktop: !!native, zoom }" ref="main" @scroll="scroll">
+  <div class="shell" :class="{ desktop: !!native, zoom, scrolled: canUp }" ref="main" @scroll="scroll">
     <Arena />
-    <div v-if="native" id="drag" @dblclick="native.WindowToggleMaximise()"></div>
+    <button
+      v-if="page === 'game'"
+      class="gameBack"
+      data-back
+      aria-label="返回"
+      title="返回 (Esc)"
+      @click="back"
+    >
+      <ChevronLeft :size="23" /><span>比赛详情</span>
+    </button>
+    <div
+      v-if="native"
+      id="drag"
+      :class="{ hasBack: page === 'game' }"
+      @dblclick="native.WindowToggleMaximise()"
+    ></div>
     <div v-if="native" id="controls" role="group" aria-label="窗口操作">
       <button title="最小化" aria-label="最小化" @click="native.WindowMinimise()">
         <svg viewBox="0 0 18 18"><path d="M3 9h12" /></svg>
@@ -116,7 +132,7 @@ onMounted(() => {
         :class="['screen', 'page-' + page]"
       >
         <div :class="{ pad: page !== 'home' }">
-          <div v-if="titles[page]" class="upper">
+          <div v-if="titles[page] && page !== 'game'" class="upper">
             <button data-back aria-label="返回" @click="back">‹</button>
             <h2>{{ titles[page] }}</h2>
           </div>

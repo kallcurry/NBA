@@ -18,8 +18,9 @@ type ScoreEvent struct {
 }
 type BoxStats struct{ FieldGoalsMade, FieldGoalsAttempted, ThreePointersMade, ThreePointersAttempted, FreeThrowsMade, FreeThrowsAttempted, ReboundsTotal, ReboundsOffensive, Assists, Steals, Blocks, Turnovers, FoulsPersonal int }
 type GameSide struct {
-	TeamID, Score int
-	Statistics    *BoxStats
+	Players, Inactives []PlayerLine
+	TeamID, Score      int
+	Statistics         *BoxStats
 }
 type Recap struct {
 	Away, Home GameSide
@@ -108,7 +109,7 @@ func (a *App) Recap(slug string) (Recap, error) {
 		var buf []byte
 		if db.QueryRow("SELECT payload FROM recaps WHERE id=?", id).Scan(&buf) == nil && json.Unmarshal(buf, &cached) == nil {
 			ttl := 8 * time.Second
-			if cached.Final && len(cached.Events) > 0 {
+			if cached.Final && len(cached.Events) > 0 && len(cached.Away.Players) > 0 && len(cached.Home.Players) > 0 {
 				ttl = 12 * time.Hour
 			}
 			if age := time.Since(cached.At); age >= 0 && age < ttl {

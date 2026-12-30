@@ -11,7 +11,18 @@ export interface SeriesGame {
   Text: string
   Label: string
 }
+export interface Member {
+  PLAYER_ID: number
+  PLAYER: string
+  NUM: string
+  Position: string
+  Height: string
+  Weight: string
+  Age: number
+  EXP: string
+}
 export interface Standing {
+  Roster?: Member[] | null
   ID: number
   Season: string
   Rank: number

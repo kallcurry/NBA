@@ -1,6 +1,6 @@
 import { ref, reactive, computed, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { club, dateText, normalize, today, fetchBoard, type Game, type Metric } from './api'
+import { club, dateText, offsetDay, normalize, today, fetchBoard, type Game, type Metric } from './api'
 interface Alarm {
   name: string
   start: number
@@ -47,7 +47,11 @@ export const useStore = defineStore('courtside', () => {
         (a, b) => Number(b.live) - Number(a.live) || a.start - b.start || a.id.localeCompare(b.id),
       ),
     )
-  const week = ref(Array.from({ length: 7 }, (_, i) => today(i - 3)))
+  const active = ref('')
+  const week = computed(() => {
+    const center = byID(active.value)?.date || day.value
+    return Array.from({ length: 7 }, (_, i) => offsetDay(center, i - 3))
+  })
   const all = computed(() => [...boards.values()].flatMap((b) => b.games).sort((a, b) => a.start - b.start))
   const byID = (id: string) => all.value.find((g) => g.id === id)
   const fav = (g: Game) => !!(prefs.follows[g.a] || prefs.follows[g.b])
@@ -95,6 +99,7 @@ export const useStore = defineStore('courtside', () => {
   }
   async function loadWeek() {
     weekBusy.value = true
+    if (active.value && !byID(active.value)) await load(day.value)
     await Promise.all(week.value.filter((d) => !boards.has(d) || boards.get(d)?.stale).map(load))
     weekBusy.value = false
   }
@@ -102,14 +107,13 @@ export const useStore = defineStore('courtside', () => {
     serial = 0,
     lastDay = today(),
     toast = 0
-  const active = ref('')
   async function sync() {
     const seq = ++serial
     clearTimeout(timer)
     if (lastDay !== today()) {
       if (day.value === lastDay) day.value = today()
       lastDay = today()
-      week.value = Array.from({ length: 7 }, (_, i) => today(i - 3))
+
       focus.value = ''
       tracked.value = []
     }
@@ -121,6 +125,7 @@ export const useStore = defineStore('courtside', () => {
     }
   }
   function choose(d: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !Number.isFinite(Date.parse(d)) || offsetDay(d, 0) !== d) return
     day.value = d
     focus.value = ''
     tracked.value = []

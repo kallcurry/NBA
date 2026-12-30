@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, watch, toRef } from 'vue'
 import { init, use, type ECharts } from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent } from 'echarts/components'
@@ -8,7 +8,7 @@ import { club, type Game } from '../api'
 import { useStore } from '../store'
 import TeamLink from './TeamLink.vue'
 use([LineChart, GridComponent, TooltipComponent, CanvasRenderer])
-const props = defineProps<{ game: Game }>(),
+const props = defineProps<{ game: Game; detail?: Recap; busy: boolean }>(),
   s = useStore(),
   chart = ref<HTMLElement>()
 const periods = computed(() => {
@@ -39,17 +39,11 @@ const periods = computed(() => {
   })
 })
 const peak = computed(() => Math.max(1, ...periods.value.flatMap((p) => [p.x, p.y])))
-import { analyze, recap, duration, quarter, type Recap } from '../recap'
-const detail = ref<Recap>(),
+import { analyze, duration, quarter, type Recap } from '../recap'
+const valid = toRef(props, 'detail'),
   range = ref(0),
-  point = ref(-1),
-  busy = ref(false)
-const valid = computed(() =>
-  detail.value?.Away.Score === props.game.AwayTeam.Score &&
-  detail.value?.Home.Score === props.game.HomeTeam.Score
-    ? detail.value
-    : undefined,
-)
+  point = ref(-1)
+const emit = defineEmits<{ retry: [] }>()
 const stats = computed(() => analyze(valid.value?.Events || []))
 const full = computed(() => !!stats.value.plays.length)
 const scopes = computed(() =>
@@ -92,16 +86,6 @@ function boxStat(away: boolean, field: string, total?: string) {
     : st[field]
 }
 let plot: ECharts | undefined, observer: ResizeObserver | undefined
-async function load() {
-  if (busy.value) return
-  busy.value = true
-  try {
-    detail.value = await recap(props.game)
-  } catch {
-  } finally {
-    busy.value = false
-  }
-}
 function render() {
   if (!chart.value) return
   if (!plot) {
@@ -188,16 +172,7 @@ function render() {
     { notMerge: true },
   )
 }
-onMounted(() => {
-  render()
-  load()
-})
-watch(
-  () => props.game,
-  () => {
-    if (props.game.live || !valid.value || (props.game.done && !valid.value.Final)) load()
-  },
-)
+onMounted(render)
 watch(
   [periods, stats, range],
   () => {
@@ -220,7 +195,9 @@ onBeforeUnmount(() => {
           {{ label }}
         </button>
       </div>
-      <button v-else class="syncRecap" @click="load">{{ busy ? '同步逐回合…' : '重试逐回合' }}</button>
+      <button v-else class="syncRecap" @click="emit('retry')">
+        {{ busy ? '同步逐回合…' : '重试逐回合' }}
+      </button>
     </div>
     <div v-if="full" class="insights">
       <span

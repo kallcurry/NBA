@@ -280,20 +280,6 @@ a:focus-visible {
 .shell #view.page-game .pad {
   padding-top: 0;
 }
-#view.page-game .upper {
-  position: absolute;
-  top: 8px;
-  left: var(--gutter);
-  z-index: 42;
-  gap: 12px;
-}
-#view.page-game .upper button {
-  background: #101b2f99;
-  backdrop-filter: blur(12px);
-}
-#view.page-game .upper h2 {
-  font-size: 18px;
-}
 #view.page-game .summary {
   margin: 0 calc(-1 * var(--gutter));
   padding: clamp(54px, 6vh, 88px) var(--gutter) 26px;
@@ -916,4 +902,57 @@ body.calm .projector i,
   height: 54px;
   border-radius: 50%;
   object-fit: cover;
+}
+/* Keep native drag hit testing away from navigation, even during route motion. */
+.desktop #drag.hasBack {
+  left: calc(clamp(32px, 3.6vw, 92px) + 158px);
+}
+.gameBack {
+  position: fixed;
+  top: 8px;
+  left: clamp(32px, 3.6vw, 92px);
+  z-index: 51;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px 0 0;
+  font-weight: 650;
+  font-size: 18px;
+  text-shadow: 0 1px 5px #0008;
+  --wails-draggable: no-drag;
+}
+.gameBack > * {
+  pointer-events: none;
+  --wails-draggable: no-drag;
+}
+.gameBack svg {
+  padding: 11px;
+  width: 46px;
+  height: 46px;
+  background: #101b2f99;
+  backdrop-filter: blur(12px);
+  border-radius: 50%;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.gameBack:hover svg {
+  background: #345678;
+  transform: translateX(-2px);
+}
+.shell.scrolled .gameBack {
+  background: #0f1a2bea;
+  box-shadow: 0 4px 18px #0003;
+}
+.shell.scrolled #controls {
+  background: #0f1a2bd9;
+  border-radius: 14px;
+}
+
+.shell.scrolled #drag {
+  pointer-events: none;
+}
+#view .recentHead {
+  flex-wrap: wrap;
+  gap: 10px;
 }

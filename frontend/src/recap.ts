@@ -6,7 +6,39 @@ interface Event {
   ScoreAway: string
   ScoreHome: string
 }
-interface Team {
+export interface PlayerLine {
+  PersonID: number
+  FirstName: string
+  FamilyName: string
+  NameI: string
+  Position: string
+  JerseyNum: string
+  Comment: string
+  Statistics:
+    | ({ Minutes: string } & Partial<
+        Record<
+          | 'Points'
+          | 'Assists'
+          | 'Steals'
+          | 'Blocks'
+          | 'Turnovers'
+          | 'ReboundsTotal'
+          | 'FoulsPersonal'
+          | 'PlusMinusPoints'
+          | 'FieldGoalsMade'
+          | 'FieldGoalsAttempted'
+          | 'ThreePointersMade'
+          | 'ThreePointersAttempted'
+          | 'FreeThrowsMade'
+          | 'FreeThrowsAttempted',
+          number | null
+        >
+      >)
+    | null
+}
+export interface Team {
+  Players?: PlayerLine[] | null
+  Inactives?: PlayerLine[] | null
   TeamID: number
   Score: number
   Statistics: Record<string, number> | null

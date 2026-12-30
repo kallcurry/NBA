@@ -101,7 +101,10 @@ test('standings, team profile, play-in, follow, player, reminder and privacy', a
   await expect(p.locator('.averages')).toContainText('112.6')
   await p.keyboard.press('2')
   await p.getByText('季后赛', { exact: true }).click()
-  await expect(p.locator('.matchup')).toHaveCount(12)
+  await expect(p.locator('.court .seriesCard')).toHaveCount(15)
+  await expect(p.locator('.wire')).toHaveCount(14)
+  await p.getByRole('button', { name: '附加赛', exact: true }).click()
+  await expect(p.locator('.qualifiers .seriesCard')).toHaveCount(6)
   await expect(p.locator('.projection')).toContainText('推演')
   await p.keyboard.press('3')
   await p.locator('.statrow').first().click()
@@ -180,4 +183,109 @@ test('counts ties and changes through a tie, including overtime', async () => {
   )
   expect([changes, ties, best, leadA, leadB]).toEqual([2, 1, -5, 2, 3])
   expect(plays.at(-1)?.seconds).toBe(duration(4) + 3)
+})
+
+test('desktop drag strip never covers back; date and context survive nested navigation', async ({
+  page: p,
+}) => {
+  await p.addInitScript(() =>
+    Object.assign(window, { runtime: { WindowSetTitle() {}, WindowIsMaximised: async () => false } }),
+  )
+  await p.reload()
+  await p.locator('#dateLink').click()
+  await p.getByRole('button', { name: '上一年' }).click()
+  await p.getByLabel('指定日期').fill('2024-02-29')
+  await p.getByText('前往', { exact: true }).click()
+  await expect(p.locator('#dateLink')).toHaveAttribute('title', /2024-02-29/)
+  await p.getByRole('button', { name: '后一天' }).click()
+  await expect(p.locator('#dateLink')).toHaveAttribute('title', /2024-03-01/)
+  await p.getByRole('button', { name: '前一天' }).click()
+  await p.locator('.feature').click()
+  await p.locator('.duel .teamlink').first().click()
+  await p.getByRole('button', { name: '返回', exact: true }).click()
+  const back = p.locator('.gameBack')
+  await expect(back).toBeVisible()
+  await back.click({ position: { x: 23, y: 23 } })
+  await expect(p.locator('#dateLink')).toHaveAttribute('title', /2024-02-29/)
+  await p.locator('#dateLink').click()
+  await p.getByText('回到今天', { exact: true }).click()
+  await expect(p.locator('#dateLink')).toHaveAttribute('title', new RegExp(today()))
+})
+
+test('box score separates zero points, DNP and inactive; current roster is independent', async ({
+  page: p,
+}) => {
+  const line = {
+    FirstName: 'Sam',
+    FamilyName: 'Guard',
+    Position: 'G',
+    Statistics: { Minutes: '02:16', Points: 0, ReboundsTotal: 1, FieldGoalsMade: 0, FieldGoalsAttempted: 2 },
+  }
+  const side = (id: number) => ({
+    TeamID: 1610612700 + id,
+    Score: 100,
+    Players: [
+      { ...line, PersonID: 11 },
+      {
+        ...line,
+        PersonID: 12,
+        FamilyName: 'Bench',
+        Comment: "DNP - Coach's Decision",
+        Statistics: { Minutes: '', Points: 0 },
+      },
+    ],
+    Inactives: [{ PersonID: 13, FirstName: 'Jo', FamilyName: 'Injured' }],
+  })
+  await p.route('**/api/recap/*', (r) => r.fulfill({ json: { Away: side(37), Home: side(38), Final: true } }))
+  await p.route('**/api/team/37', (r) =>
+    r.fulfill({
+      json: {
+        Season: '2026-27',
+        ID: 37,
+        Rank: 2,
+        At: new Date().toISOString(),
+        Roster: [
+          {
+            PLAYER_ID: 20,
+            PLAYER: 'Alex Example',
+            NUM: '00',
+            Position: 'G',
+            Height: '6-5',
+            Weight: '195',
+            Age: 24,
+            EXP: 'R',
+          },
+        ],
+      },
+    }),
+  )
+  await p.locator('.feature').click()
+  await expect(p.locator('.pts')).toHaveText('0')
+  await expect(p.locator('.reason')).toHaveText(['未登场 · 教练决定', '未激活'])
+  await p.locator('.line button').first().click()
+  await expect(p.locator('.shooting')).toContainText('0/2')
+  await p.locator('.sides button').last().click()
+  await expect(p.locator('.shooting')).toHaveCount(0)
+  await p.locator('.duel .teamlink').first().click()
+  await p.locator('.person').click()
+  await expect(p.locator('.bio')).toContainText('新秀')
+  await expect(p.locator('dialog[open]')).toContainText('#00')
+  await p.getByText('收藏球员', { exact: true }).click()
+  await p.keyboard.press('Escape')
+  await p.keyboard.press('4')
+  await expect(p.locator('.pad')).toContainText('Alex Example')
+})
+
+test('first-round winners advance along the correct conference path', async () => {
+  const { buildBracket } = await import('../src/bracket')
+  const seeds = teams.filter((t) => t.west).map((t) => t.id)
+  const tree = buildBracket(
+    [
+      { a: seeds[7], b: seeds[0], x: 4, y: 2, label: '首轮', key: 'series1' },
+      { a: seeds[3], b: seeds[4], x: 2, y: 3, label: '首轮', key: 'series2' },
+    ],
+    (w, n) => (w ? seeds[n - 1] : 0),
+  )
+  expect(tree.sides[0].levels[1][0].map((t) => t.id)).toEqual([seeds[7], 0])
+  expect(tree.champ.id).toBe(0)
 })
