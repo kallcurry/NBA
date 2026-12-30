@@ -1,0 +1,63 @@
+name: Desktop
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0t64 dpkg-dev zip
+      - run: make test package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Courtside-desktop
+          path: dist/*
+  windows-smoke:
+    runs-on: windows-latest
+    needs: package
+    timeout-minutes: 6
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Courtside-desktop
+      - name: Test packaged Windows window and server
+        shell: pwsh
+        run: |
+          Expand-Archive Courtside-windows-amd64.zip -DestinationPath app
+          $app = Start-Process .\app\Courtside.exe -PassThru
+          try {
+            for ($i=0; $i -lt 30; $i++) {
+              Start-Sleep -Seconds 1
+              $app.Refresh()
+              if ($app.HasExited) { throw "Desktop process exited" }
+              if ($app.MainWindowHandle -ne 0 -and $app.Responding) { break }
+            }
+            if ($app.MainWindowHandle -eq 0 -or !$app.Responding) { throw "No responsive window" }
+            $page = Invoke-WebRequest http://127.0.0.1:45327/
+            if ($page.StatusCode -ne 200 -or !$page.Content.Contains('data-window="csMax"')) { throw 'Missing UI' }
+            Add-Type -Name Window -Namespace Smoke -MemberDefinition @'
+              [System.Runtime.InteropServices.DllImport("user32.dll")]
+              public static extern bool ShowWindowAsync(System.IntPtr window, int action);
+              [System.Runtime.InteropServices.DllImport("user32.dll")]
+              public static extern bool IsZoomed(System.IntPtr window);
+              [System.Runtime.InteropServices.DllImport("user32.dll")]
+              public static extern bool IsIconic(System.IntPtr window);
+          '@
+            $hwnd = $app.MainWindowHandle
+            foreach ($action in 3,9,6,9) {
+              [void][Smoke.Window]::ShowWindowAsync($hwnd,$action)
+              for ($i=0; $i -lt 40; $i++) {
+                Start-Sleep -Milliseconds 100
+                $ready = ([Smoke.Window]::IsZoomed($hwnd) -eq ($action -eq 3)) -and ([Smoke.Window]::IsIconic($hwnd) -eq ($action -eq 6))
+                if ($ready) { break }
+              }
+              if (!$ready) { throw "Window state failed for action $action" }
+            }
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000)) { throw 'Window did not close' }
+          } finally {
+            if (!$app.HasExited) { Stop-Process -Id $app.Id }
+          }

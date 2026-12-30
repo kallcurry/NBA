@@ -1,0 +1,14 @@
+node_modules/
+data/
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
+screenshots/*.tmp
+
+/dist/
+/docs/audit/arena/
+*.apk
