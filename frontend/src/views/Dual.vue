@@ -2,6 +2,7 @@
 import { computed, watch } from 'vue'
 import { useStore } from '../store'
 import { club } from '../api'
+import RevealScores from '../components/RevealScores.vue'
 import Recent from '../components/Recent.vue'
 const s = useStore()
 watch(
@@ -25,6 +26,7 @@ function swap(id: string) {
 </script>
 <template>
   <div class="swap">
+    <RevealScores />
     <button
       v-for="t in s.games"
       :key="t.id"
@@ -41,7 +43,7 @@ function swap(id: string) {
         >{{ s.status(g) }}
         <div class="duel">
           <span><img class="crest" :src="`/teams/${g.a}.svg`" alt="" />{{ club(g.a).name }}</span
-          ><strong>{{ s.score(g) }}</strong
+          ><strong :class="{ masked: s.prefs.privacy && g.GameStatus > 1 }">{{ s.score(g) }}</strong
           ><span><img class="crest" :src="`/teams/${g.b}.svg`" alt="" />{{ club(g.b).name }}</span>
         </div></RouterLink
       >

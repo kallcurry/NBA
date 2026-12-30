@@ -1,0 +1,196 @@
+<script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { Play, ArrowUpRight, RefreshCw, EyeOff } from '@lucide/vue'
+import { artwork, magazine, openStory, stamp, headline, type Story } from '../media'
+import { useStore } from '../store'
+import StoryGrid from '../components/StoryGrid.vue'
+import RevealScores from '../components/RevealScores.vue'
+const s = useStore(),
+  items = ref<Story[]>([]),
+  busy = ref(false),
+  failed = ref(false),
+  filter = ref('推荐')
+const list = computed(() =>
+  filter.value === '推荐' ? items.value : items.value.filter((v) => v.Kind === filter.value),
+)
+const hero = computed(() =>
+  filter.value === '推荐' ? list.value.find((v) => v.Kind === '十佳球') || list.value[0] : list.value[0],
+)
+const rest = computed(() => list.value.filter((v) => v !== hero.value))
+let interval: number
+async function refresh() {
+  if (busy.value) return
+  busy.value = true
+  try {
+    const next = await magazine()
+    items.value = next.Items
+    failed.value = next.Stale
+  } catch {
+    failed.value = true
+  } finally {
+    busy.value = false
+  }
+}
+onMounted(() => {
+  refresh()
+  interval = window.setInterval(refresh, 300000)
+})
+onUnmounted(() => clearInterval(interval))
+</script>
+<template>
+  <div class="press">
+    <h1>场边资讯</h1>
+    <div class="segments">
+      <button
+        v-for="k in ['推荐', '资讯', '集锦', '高光', '十佳球']"
+        :key="k"
+        :aria-pressed="filter === k"
+        @click="filter = k"
+      >
+        {{ k }}
+      </button>
+    </div>
+    <button title="刷新资讯" aria-label="刷新资讯" :disabled="busy" @click="refresh">
+      <RefreshCw :size="19" :class="{ spin: busy }" />
+    </button>
+  </div>
+  <div class="quiet" v-if="s.prefs.privacy">
+    <EyeOff :size="34" />防剧透已开启，资讯可能包含赛果<RevealScores />
+  </div>
+  <template v-else>
+    <button v-if="failed" class="pill" @click="refresh">
+      {{ items.length ? '正在显示上次的资讯 · 重试' : '资讯暂时无法获取 · 重试' }}
+    </button>
+    <template v-if="hero">
+      <button class="leadStory" :key="hero.Link" title="在浏览器打开 NBA 官网" @click="openStory(hero)">
+        <img
+          v-if="hero.Image"
+          :src="artwork(hero)"
+          fetchpriority="high"
+          alt=""
+          referrerpolicy="no-referrer"
+          @error="($event.target as HTMLImageElement).hidden = true"
+        />
+        <div class="copy">
+          <div class="tag">{{ hero.Kind }}　 {{ stamp(hero) }}</div>
+          <strong>{{ headline(hero) }}</strong>
+          <span
+            ><Play v-if="hero.Kind !== '资讯'" :size="18" fill="currentColor" />{{
+              hero.Kind === '资讯' ? '阅读原文' : '观看视频'
+            }}
+            {{ hero.Duration }} <ArrowUpRight :size="18"
+          /></span>
+        </div>
+      </button>
+      <StoryGrid :items="rest" />
+    </template>
+    <div class="quiet" v-else-if="!failed">{{ busy ? '正在同步 NBA 资讯…' : 'NBA 暂未发布这类内容' }}</div>
+  </template>
+</template>
+<style scoped>
+.press,
+.press button,
+.press .segments,
+.copy span,
+.quiet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.press {
+  justify-content: space-between;
+  gap: 18px;
+  margin: 6px 0 22px;
+}
+.press h1 {
+  margin: 0 !important;
+}
+.press button {
+  padding: 10px 18px;
+  font-weight: 650;
+  color: #c4d7ee;
+}
+.press .segments {
+  background: #192841;
+  border-radius: 32px;
+  padding: 4px;
+}
+.press button:is(:hover, [aria-pressed='true']) {
+  background: #b3e6ff;
+  color: #08213b;
+}
+.leadStory {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  width: 100%;
+  height: clamp(270px, 36vh, 580px);
+  border-radius: 28px;
+  margin-bottom: var(--space);
+  background: #10213d url(/court.png) center/cover;
+  animation: rise 0.24s ease-out;
+}
+.leadStory img {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 65%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 35%;
+  transition: transform 0.52s;
+}
+.leadStory:hover img {
+  transform: scale(1.025);
+}
+.copy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(12px, 2vh, 30px);
+  padding-left: 4%;
+  background: linear-gradient(100deg, #132b4b 0%, #102139 35%, #11233ac9 44%, transparent 73%);
+  flex-direction: column;
+}
+.tag {
+  color: #92daff;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+.copy strong {
+  font-size: clamp(26px, min(2.85vw, 4.2vh), 64px);
+  line-height: 1.16;
+  max-width: 53%;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.copy span {
+  gap: 10px;
+  color: #10233a;
+  background: #e5f5ff;
+  border-radius: 30px;
+  padding: 12px 20px;
+  font-weight: 700;
+}
+.quiet {
+  flex-direction: column;
+  gap: 22px;
+  min-height: 42vh;
+  background: #11213aba;
+  border-radius: 28px;
+}
+.spin {
+  animation: rotate 1.2s linear infinite;
+}
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>

@@ -30,7 +30,8 @@ export const useStore = defineStore('courtside', () => {
     alarms: {},
   })
   try {
-    Object.assign(prefs, JSON.parse(localStorage.getItem('court.v3') || '{}'))
+    const saved = JSON.parse(localStorage.getItem('court.v3') || '{}')
+    Object.assign(prefs, saved, { privacy: saved?.privacy === true })
   } catch {}
   const alert = ref(''),
     day = ref(today()),
@@ -47,9 +48,10 @@ export const useStore = defineStore('courtside', () => {
         (a, b) => Number(b.live) - Number(a.live) || a.start - b.start || a.id.localeCompare(b.id),
       ),
     )
-  const active = ref('')
+  const active = ref(''),
+    activeDay = ref('')
   const week = computed(() => {
-    const center = byID(active.value)?.date || day.value
+    const center = byID(active.value)?.date || activeDay.value || day.value
     return Array.from({ length: 7 }, (_, i) => offsetDay(center, i - 3))
   })
   const all = computed(() => [...boards.values()].flatMap((b) => b.games).sort((a, b) => a.start - b.start))
@@ -67,7 +69,11 @@ export const useStore = defineStore('courtside', () => {
     }
   })
   function score(g: Game) {
-    return g.GameStatus === 1 ? g.time : prefs.privacy ? '—' : g.AwayTeam.Score + ' – ' + g.HomeTeam.Score
+    return g.GameStatus === 1
+      ? g.time
+      : prefs.privacy
+        ? '比分已隐藏'
+        : g.AwayTeam.Score + ' – ' + g.HomeTeam.Score
   }
   function stale(g: Game) {
     return boards.get(g.date)?.stale
@@ -105,7 +111,7 @@ export const useStore = defineStore('courtside', () => {
   }
   async function loadWeek() {
     weekBusy.value = true
-    if (active.value && !byID(active.value)) await load(day.value)
+    if (active.value && !byID(active.value)) await load(activeDay.value || day.value)
     await Promise.all(week.value.filter((d) => !boards.has(d) || boards.get(d)?.stale).map(load))
     weekBusy.value = false
   }
@@ -123,7 +129,7 @@ export const useStore = defineStore('courtside', () => {
       focus.value = ''
       tracked.value = []
     }
-    const targets = new Set([day.value, today(), byID(active.value)?.date || day.value])
+    const targets = new Set([day.value, today(), byID(active.value)?.date || activeDay.value || day.value])
     await Promise.all([...targets].map(load))
     if (seq === serial) {
       remind()
@@ -189,6 +195,7 @@ export const useStore = defineStore('courtside', () => {
     loadWeek,
     weekBusy,
     active,
+    activeDay,
     sync,
     choose,
     notify,

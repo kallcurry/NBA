@@ -6,8 +6,10 @@ import Lights from '../components/Lights.vue'
 import { openChannel, dateText, club, type Game } from '../api'
 import TeamLink from '../components/TeamLink.vue'
 import Book from '../components/Book.vue'
+import RevealScores from '../components/RevealScores.vue'
 import Recent from '../components/Recent.vue'
 import { recap, type Recap } from '../recap'
+import StoryGrid from '../components/StoryGrid.vue'
 import BoxPlayers from '../components/BoxPlayers.vue'
 import Report from '../components/Report.vue'
 import TeamComparison from '../components/TeamComparison.vue'
@@ -75,13 +77,14 @@ function retry() {
   s.sync()
   s.loadWeek()
 }
-const links = [
+const links = computed(() => [
   ['overview', '比赛数据'],
   ['quarters', '分节得分'],
   ['compare', '球队对比'],
   ['players', '球员数据'],
+  ...(detail.value?.Clips?.length ? [['clips', '集锦']] : []),
   ['recent', '近期比赛'],
-]
+])
 const current = ref('overview'),
   pinned = ref(false),
   nav = ref<HTMLElement>()
@@ -90,7 +93,7 @@ function updateNav() {
   if (!nav.value || !shell) return
   pinned.value = nav.value.getBoundingClientRect().top <= 1
   let section = 'overview'
-  for (const [id] of links) {
+  for (const [id] of links.value) {
     const el = document.getElementById(id)
     if (el && el.getBoundingClientRect().top <= nav.value.offsetHeight + 34) section = id
   }
@@ -117,11 +120,13 @@ onUnmounted(() => shell?.removeEventListener('scroll', updateNav))
       <Lights />
       <div>{{ dateText(g.date) }} · {{ s.status(g) }}</div>
       <div class="duel">
-        <TeamLink :id="g.a" /><strong>{{ s.score(g) }}</strong
+        <TeamLink :id="g.a" /><strong :class="{ masked: s.prefs.privacy && g.GameStatus > 1 }">{{
+          s.score(g)
+        }}</strong
         ><TeamLink :id="g.b" />
       </div>
       <div v-if="g.GameStatus === 1 || s.prefs.privacy" class="row">
-        <Book :g="g" /><button class="pill" @click="dialog?.showModal()">观赛渠道</button>
+        <RevealScores /><Book :g="g" /><button class="pill" @click="dialog?.showModal()">观赛渠道</button>
       </div>
     </div>
     <template v-if="g.GameStatus > 1 && !s.prefs.privacy && displayed">
@@ -152,6 +157,10 @@ onUnmounted(() => shell?.removeEventListener('scroll', updateNav))
       </section>
       <TeamComparison id="compare" :game="displayed" :detail="detail" :busy="busy" @retry="load" />
       <BoxPlayers id="players" :game="displayed" :detail="detail" :busy="busy" @retry="load" />
+      <template v-if="detail?.Clips?.length"
+        ><h2 id="clips">本场集锦与高光</h2>
+        <StoryGrid :items="detail.Clips.slice(0, 8)"
+      /></template>
     </template>
     <div id="recent" class="twocol"><Recent v-for="n in [g.a, g.b]" :key="n" :id="n" :except="g.id" /></div>
     <dialog id="channels" ref="dialog">
@@ -217,7 +226,7 @@ onUnmounted(() => shell?.removeEventListener('scroll', updateNav))
 }
 @media (max-width: 1160px) {
   .matchNav button {
-    padding-inline: 9px;
+    padding-inline: 7px;
     font-size: 15px;
   }
 }

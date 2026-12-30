@@ -37,6 +37,8 @@ interface Board {
   Games: WireGame[]
 }
 interface Native {
+  Magazine(): Promise<import('./media').Magazine>
+  OpenStory(link: string): Promise<void>
   Recap(slug: string): Promise<import('./recap').Recap>
   Profile(id: number): Promise<import('./season').Standing>
   Board(day: string): Promise<Board>

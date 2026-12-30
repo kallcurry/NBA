@@ -17,6 +17,7 @@ const tabs = [
   ['home', '首页', 'M3 10 12 3l9 7v10H15v-7H9v7H3Z'],
   ['teams', '球队', 'M4 5l8-2 8 2v7q0 5-8 9-8-4-8-9zM9 11l2 2 4-4'],
   ['leaders', '数据榜', 'M8 21h8m-4-6v6M7 4h10v6a5 5 0 0 1-10 0zM7 6H3q0 6 4 6m10-6h4q0 6-4 6'],
+  ['media', '资讯', 'M3 4h18v16H3z M7 8h4v4H7z M14 8h4 M14 12h4 M7 16h11'],
   ['me', '我的', 'M8 8a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21a8 7 0 0 1 16 0'],
 ]
 const titles: Record<string, string> = {
@@ -37,7 +38,8 @@ const page = computed(() => route.path.split('/')[1]),
   )
 function back() {
   if (history.state?.back) router.back()
-  else router.push('/' + current.value)
+  else
+    router.replace('/' + (titles[page.value] ? current.value : page.value === 'playoffs' ? 'teams' : 'home'))
 }
 function scroll() {
   const el = main.value
@@ -54,6 +56,11 @@ watchEffect(() => document.body.classList.toggle('calm', !s.anim))
 watch(
   () => route.path,
   () => {
+    const date = String(route.query.date || '')
+    s.activeDay =
+      page.value === 'game' && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))
+        ? date
+        : ''
     s.active = page.value === 'game' ? String(route.params.id) : ''
     if (['game', 'dual', 'team'].includes(page.value)) s.loadWeek()
     main.value?.scrollTo(0, 0)
@@ -79,8 +86,8 @@ onMounted(() => {
       e.altKey
     )
       return
-    if (/^[1-4]$/.test(e.key)) router.push('/' + tabs[+e.key - 1][0])
-    if (e.key === 'Escape' && titles[page.value]) back()
+    if (/^[1-5]$/.test(e.key)) router.push('/' + ['home', 'teams', 'leaders', 'me', 'media'][+e.key - 1])
+    if (e.key === 'Escape' && page.value !== 'home') back()
     if (e.key.toLowerCase() === 'd' && s.games.length >= 2) router.push('/dual')
   })
 })
@@ -89,19 +96,19 @@ onMounted(() => {
   <div class="shell" :class="{ desktop: !!native, zoom, scrolled: canUp }" ref="main" @scroll="scroll">
     <Arena />
     <button
-      v-if="page === 'game'"
+      v-if="page !== 'home'"
       class="gameBack"
       data-back
       aria-label="返回"
       title="返回 (Esc)"
       @click="back"
     >
-      <ChevronLeft :size="23" /><span>比赛详情</span>
+      <ChevronLeft :size="23" /><span>{{ titles[page] || '返回' }}</span>
     </button>
     <div
       v-if="native"
       id="drag"
-      :class="{ hasBack: page === 'game' }"
+      :class="{ hasBack: page !== 'home' }"
       @dblclick="native.WindowToggleMaximise()"
     ></div>
     <div v-if="native" id="controls" role="group" aria-label="窗口操作">
@@ -132,10 +139,6 @@ onMounted(() => {
         :class="['screen', 'page-' + page]"
       >
         <div :class="{ pad: page !== 'home' }">
-          <div v-if="titles[page] && page !== 'game'" class="upper">
-            <button data-back aria-label="返回" @click="back">‹</button>
-            <h2>{{ titles[page] }}</h2>
-          </div>
           <button v-if="page !== 'home' && s.board?.stale" class="warn" @click="s.sync">
             连接中断 · 重新同步
           </button>

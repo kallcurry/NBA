@@ -25,8 +25,12 @@ a {
 .shell #home .stage {
   border-radius: 0 0 clamp(25px, 3vw, 54px) clamp(25px, 3vw, 54px);
 }
+#home .stars[aria-hidden='true'] {
+  visibility: hidden;
+  pointer-events: none;
+}
 #home .stars img {
-  animation: player-in 0.68s cubic-bezier(0.16, 0.8, 0.25, 1) both;
+  animation: player-in 0.32s cubic-bezier(0.16, 0.8, 0.25, 1) both;
   --from: -15%;
 }
 #home .stars img:last-child {
@@ -553,14 +557,14 @@ a:focus-visible {
 .lastTen {
   gap: 5px;
 }
-.lastTen i {
+.lastTen a {
   background: #57313f;
   border-radius: 50%;
   font-style: normal;
   padding: 5px 8px;
   color: #ffbdc8;
 }
-.lastTen i.won {
+.lastTen a.won {
   background: #184455;
   color: #9cefff;
 }
@@ -862,7 +866,7 @@ body.calm .projector i,
   );
 }
 #home .stage .stars img {
-  filter: drop-shadow(0 9px 20px #02071366);
+  filter: none;
 }
 #home .stage .stars .face {
   mask-image: linear-gradient(black 83%, #000b 96%, transparent 100%);
@@ -955,4 +959,60 @@ body.calm .projector i,
 #view .recentHead {
   flex-wrap: wrap;
   gap: 10px;
+}
+.dock {
+  grid-template-columns: repeat(5, 1fr);
+  width: min(94%, 610px);
+}
+.shell #view:not(.page-game) .pad {
+  padding-top: max(62px, 6vh);
+}
+#home .bill .tipoff.masked,
+#view .duel strong.masked {
+  font-size: clamp(21px, 2vw, 42px);
+  color: #ffdb9e;
+}
+#home .ticket span.result {
+  margin-left: auto;
+  color: #acc2da;
+}
+.lastTen a {
+  position: relative;
+  transition: transform 0.15s;
+}
+.lastTen a span {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  white-space: nowrap;
+  background: #263959;
+  padding: 10px 15px;
+  border-radius: 14px;
+  box-shadow: 0 8px 22px #02061777;
+  color: white;
+}
+.lastTen a:is(:hover, :focus-visible) {
+  transform: translateY(-3px);
+  z-index: 5;
+}
+.lastTen a:is(:hover, :focus-visible) span {
+  display: block;
+}
+@media (max-width: 1100px) {
+  #home .schedule .row:has(.revealScores) {
+    gap: 7px;
+  }
+  #home .schedule .row:has(.revealScores) .filters {
+    width: 178px;
+  }
+}
+.shell.scrolled:has(#view:not(.page-game))::before {
+  content: '';
+  position: fixed;
+  z-index: 19;
+  inset: 0 0 auto;
+  height: 64px;
+  pointer-events: none;
+  background: linear-gradient(#0a1222 72%, transparent);
 }

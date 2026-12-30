@@ -11,7 +11,7 @@ cp frontend/public/icon.png "$root/usr/share/icons/hicolor/512x512/apps/courtsid
 cp -R licenses LICENSE README.md "$root/usr/share/doc/courtside/"
 cat >"$root/DEBIAN/control" <<'CONTROL'
 Package: courtside
-Version: 2.0.0~beta5
+Version: 2.0.0~beta6
 Architecture: amd64
 Maintainer: kallcurry <kallcurry@users.noreply.github.com>
 Depends: libc6 (>= 2.34), libgtk-3-0, libwebkit2gtk-4.1-0 (>= 2.42), xdg-utils

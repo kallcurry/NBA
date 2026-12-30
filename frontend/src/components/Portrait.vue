@@ -13,6 +13,7 @@ const valid = computed(() => /^\d{4,9}$/.test(String(id.value)) && attempt.value
   <img
     v-if="valid"
     class="face"
+    decoding="async"
     :src="attempt ? `https://cdn.nba.com/headshots/nba/latest/1040x760/${id}.png` : `/players/${id}.png`"
     alt=""
     @error="attempt++"

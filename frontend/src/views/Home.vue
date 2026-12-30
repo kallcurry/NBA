@@ -2,10 +2,12 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useStore } from '../store'
+import { EyeOff } from '@lucide/vue'
 import Lights from '../components/Lights.vue'
 import { club, today } from '../api'
 import DatePicker from '../components/DatePicker.vue'
 import Portrait from '../components/Portrait.vue'
+import RevealScores from '../components/RevealScores.vue'
 import Book from '../components/Book.vue'
 const s = useStore(),
   { hero: g, board, rows } = storeToRefs(s)
@@ -18,18 +20,21 @@ const ids = computed(() => rows.value.map((t) => t.id).join(','))
 const syncText = computed(() =>
   !board.value ? '同步中' : board.value.stale ? (s.games.length ? '离线缓存' : '重试') : '已同步',
 )
-let hover = 0,
-  resize = 0
-function cancelPreview() {
-  clearTimeout(hover)
-}
+let resize = 0
 function preview(id: string) {
-  clearTimeout(hover)
-  if (!resizing.value) hover = window.setTimeout(() => (s.focus = id), 110)
+  s.focus = id
 }
+// Keep the visible strip and one neighbour mounted so switching never reassigns image sources.
+const firstVisible = ref(0)
+const covers = computed(() =>
+  rows.value.filter(
+    (v, i) => v.id === g.value?.id || (i >= firstVisible.value - 1 && i <= firstVisible.value + cols.value),
+  ),
+)
 function update() {
   const el = rail.value
   if (el) {
+    firstVisible.value = Math.floor(el.scrollLeft / ((el.clientWidth + gap(el)) / cols.value)) || 0
     prev.value = el.scrollLeft > 1
     next.value = el.scrollWidth - el.clientWidth - el.scrollLeft > 1
   }
@@ -64,14 +69,12 @@ async function layout() {
   requestAnimationFrame(() => reveal())
 }
 function sized() {
-  clearTimeout(hover)
   clearTimeout(resize)
   resizing.value = true
   layout()
   resize = window.setTimeout(() => (resizing.value = false), 180)
 }
 function step(n: number) {
-  clearTimeout(hover)
   const list = rows.value
   if (!list.length) return
   s.focus = list[(list.findIndex((v) => v.id === g.value?.id) + n + list.length) % list.length].id
@@ -91,7 +94,6 @@ function key(e: KeyboardEvent) {
 watch(
   ids,
   () => {
-    clearTimeout(hover)
     if (!rows.value.some((t) => t.id === s.focus)) s.focus = ''
     nextTick(() => layout())
   },
@@ -108,7 +110,6 @@ onUnmounted(() => {
   observer.disconnect()
   window.removeEventListener('keydown', key)
   window.removeEventListener('resize', sized)
-  clearTimeout(hover)
   clearTimeout(resize)
 })
 </script>
@@ -119,12 +120,18 @@ onUnmounted(() => {
       <div id="feature">
         <div
           v-if="g"
-          :key="g.id"
           class="bill"
           :style="{ '--away': '#' + club(g.a).color, '--host': '#' + club(g.b).color }"
         >
-          <div class="stars" :data-left="club(g.a).abbr" :data-right="club(g.b).abbr">
-            <Portrait :team="g.AwayTeam" /><Portrait :team="g.HomeTeam" />
+          <div
+            v-for="match in covers"
+            :key="match.id"
+            class="stars"
+            :aria-hidden="match.id !== g.id"
+            :data-left="club(match.a).abbr"
+            :data-right="club(match.b).abbr"
+          >
+            <Portrait :team="match.AwayTeam" /><Portrait :team="match.HomeTeam" />
           </div>
           <RouterLink class="feature" :to="'/game/' + g.id">
             <div class="teams">
@@ -132,7 +139,9 @@ onUnmounted(() => {
               ><em>VS</em
               ><span><img class="crest" :src="`/teams/${g.b}.svg`" alt="" />{{ club(g.b).name }}</span>
             </div>
-            <div class="tipoff" :key="s.score(g)">{{ s.score(g) }}</div>
+            <div class="tipoff" :class="{ masked: s.prefs.privacy && g.GameStatus > 1 }">
+              {{ s.score(g) }}
+            </div>
             <small>{{ s.status(g) }}</small>
             <div class="open">进入比赛　›</div>
           </RouterLink>
@@ -176,6 +185,7 @@ onUnmounted(() => {
         >
           {{ syncText }}
         </button>
+        <RevealScores />
         <RouterLink class="allTeams" to="/teams">全部球队　›</RouterLink
         ><RouterLink v-if="s.games.length >= 2" class="trackBtn" to="/dual"
           ><svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none">
@@ -194,7 +204,6 @@ onUnmounted(() => {
             class="ticket"
             :class="{ selected: g?.id === t.id, live: t.live && !s.stale(t) }"
             @pointerenter="preview(t.id)"
-            @mouseleave="cancelPreview"
             @focusin="s.focus = t.id"
           >
             <RouterLink
@@ -218,9 +227,10 @@ onUnmounted(() => {
             <div class="side" v-for="side in [t.AwayTeam, t.HomeTeam]" :key="side.TeamID">
               <img class="crest" :src="`/teams/${side.TeamID - 1610612700}.svg`" alt="" />{{
                 club(side.TeamID - 1610612700).name
-              }}<b class="result" :key="side.Score">{{
-                t.GameStatus > 1 && !s.prefs.privacy ? side.Score : ''
-              }}</b>
+              }}<b v-if="!s.prefs.privacy" class="result" :key="side.Score">{{
+                t.GameStatus > 1 ? side.Score : ''
+              }}</b
+              ><span v-else-if="t.GameStatus > 1" class="result"><EyeOff :size="17" /></span>
             </div>
           </article>
         </div>

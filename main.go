@@ -60,6 +60,7 @@ func (a *App) serve(assets fs.FS) error {
 	const host = "127.0.0.1:45327"
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /headshots/", a.headshot)
+	mux.HandleFunc("GET /artwork/", a.artwork)
 	mux.Handle("GET /", http.FileServer(http.FS(assets)))
 	mux.HandleFunc("GET /api/recap/{slug}", func(w http.ResponseWriter, r *http.Request) {
 		report, e := a.Recap(r.PathValue("slug"))
@@ -79,6 +80,16 @@ func (a *App) serve(assets fs.FS) error {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(team)
+	})
+	mux.HandleFunc("GET /api/media", func(w http.ResponseWriter, r *http.Request) {
+		m, e := a.Magazine()
+		if e != nil {
+			http.Error(w, "media unavailable", 503)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(m)
 	})
 	mux.HandleFunc("GET /api/board", func(w http.ResponseWriter, r *http.Request) {
 		board, err := a.Board(r.URL.Query().Get("date"))
@@ -142,10 +153,13 @@ func main() {
 	if *headless {
 		log.Fatal(app.serve(assets))
 	}
+	images := http.NewServeMux()
+	images.HandleFunc("GET /headshots/", app.headshot)
+	images.HandleFunc("GET /artwork/", app.artwork)
 	err = wails.Run(&options.App{
 		Title: "Courtside", Width: 1320, Height: 836, MinWidth: 960, MinHeight: 640,
 		Frameless: true, BackgroundColour: options.NewRGBA(8, 12, 21, 0),
-		AssetServer: &assetserver.Options{Assets: assets, Handler: http.HandlerFunc(app.headshot)},
+		AssetServer: &assetserver.Options{Assets: assets, Handler: images},
 		OnStartup:   func(ctx context.Context) { app.ctx = ctx },
 		Bind:        []interface{}{app},
 		Linux:       &linux.Options{Icon: icon, ProgramName: "courtside", WindowIsTranslucent: true, WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand},

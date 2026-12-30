@@ -123,7 +123,7 @@ test('standings, team profile, play-in, follow, player, reminder and privacy', a
   await p.reload()
   await expect(p.locator('[data-pref=calm]')).toHaveAttribute('aria-checked', 'true')
   await p.keyboard.press('1')
-  await expect(p.locator('.tipoff')).toHaveText('—')
+  await expect(p.locator('.tipoff')).toHaveText('比分已隐藏')
 })
 
 test('live games lead, ties sort by tipoff and manual preview survives a refresh', async ({ page: p }) => {
@@ -379,4 +379,94 @@ test('scores, comparison and both rosters coexist through navigation and a faile
   await expect(p.locator('#players .pts')).toHaveText('38')
   await expect(p.locator('#compare .boxRow').first().locator('b')).toHaveText(['100', '100'])
   await expect(p.locator('.momentum canvas')).toBeVisible()
+})
+
+test('preview follows the latest card in one Vue tick without replaying entrance', async ({ page: p }) => {
+  await p.setViewportSize({ width: 1320, height: 836 })
+  await p.waitForTimeout(250)
+  expect(
+    await p.evaluate(async () => {
+      const original = document.querySelector('.bill')
+      const pairs = Array.from(document.querySelectorAll('.stars'))
+      for (const card of Array.from(document.querySelectorAll('.ticket')).slice(0, 5)) {
+        card.dispatchEvent(new PointerEvent('pointerenter'))
+        await Promise.resolve()
+        if (
+          !card.classList.contains('selected') ||
+          original !== document.querySelector('.bill') ||
+          pairs[Array.from(document.querySelectorAll('.ticket')).indexOf(card)]?.getAttribute(
+            'aria-hidden',
+          ) !== 'false' ||
+          document.querySelector('.feature')?.getAttribute('href') !==
+            card.querySelector('a')?.getAttribute('href')
+        )
+          return false
+      }
+      return true
+    }),
+  ).toBe(true)
+})
+test('older results open the correct Beijing date and back keeps the selected day', async ({ page: p }) => {
+  const date = today(-18),
+    id = date.replaceAll('-', '') + '00'
+  await p.route('**/api/team/37', (r) =>
+    r.fulfill({
+      json: {
+        ID: 37,
+        Season: '2026-27',
+        Rank: 2,
+        At: new Date().toISOString(),
+        LastTen: [{ Date: date, ID: id, Opponent: 38, Won: true, For: 101, Against: 99 }],
+      },
+    }),
+  )
+  await p.keyboard.press('2')
+  await p.locator('.rankLine a[href="#/team/37"]').click()
+  await p.locator('.lastTen a').click()
+  await expect(p.locator('.duel strong')).toContainText('100')
+  await expect(p).toHaveURL(new RegExp(id + '[?]date=' + date))
+  await p.locator('[data-back]').click()
+  await expect(p.locator('.lastTen a')).toBeInViewport()
+  await expect(p.locator('#dateLink')).toHaveAttribute('title', new RegExp(today()))
+  await p.locator('[data-back]').click()
+  await expect(p.locator('.standings')).toBeVisible()
+  await p.locator('[data-back]').click()
+  await expect(p.locator('.home')).toBeVisible()
+})
+test('all main pages have back, media filters and privacy is reversible', async ({ page: p }) => {
+  await p.route('**/api/media', (r) =>
+    r.fulfill({
+      json: {
+        Items: ['十佳球', '集锦', '高光', '资讯'].map((Kind) => ({
+          Kind,
+          Title: Kind + '视频',
+          Link: 'https://www.nba.com/watch/video/plays' + Kind,
+        })),
+      },
+    }),
+  )
+  for (const key of ['2', '3', '4', '5']) {
+    await p.keyboard.press(key)
+    if (key === '5') {
+      await expect(p.locator('.leadStory')).toContainText('十佳球')
+      await p.getByRole('button', { name: '高光', exact: true }).click()
+      await expect(p.locator('.leadStory')).toContainText('高光视频')
+    }
+    await p.locator('[data-back]').click()
+    await expect(p.locator('.home')).toBeVisible()
+  }
+  await p.keyboard.press('4')
+  await p.click('[data-pref=privacy]')
+  await p.keyboard.press('5')
+  await expect(p.locator('.quiet')).toContainText('防剧透')
+  await expect(p.locator('.leadStory')).toHaveCount(0)
+  await p.keyboard.press('1')
+  await p.setViewportSize({ width: 960, height: 640 })
+  await expect(p.locator('.revealScores')).toBeInViewport()
+  await p.click('.feature')
+  await p.click('.revealScores')
+  await expect(p.locator('#compare')).toBeVisible()
+  await p.click('[data-back]')
+  await p.reload()
+  await expect(p.locator('.tipoff')).toContainText('100')
 })

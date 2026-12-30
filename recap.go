@@ -23,6 +23,7 @@ type GameSide struct {
 	Statistics         *BoxStats
 }
 type Recap struct {
+	Clips      []Story
 	Away, Home GameSide
 	Events     []ScoreEvent
 	At         time.Time
@@ -43,11 +44,13 @@ func parseRecap(raw []byte, id string) (Recap, error) {
 		Props struct {
 			PageProps struct {
 				Game struct {
+					GameRecap          json.RawMessage
 					GameID             string
 					GameStatus         int
 					AwayTeam, HomeTeam GameSide
 				}
-				PlayByPlay struct {
+				HighlightVideos json.RawMessage
+				PlayByPlay      struct {
 					GameID  string
 					Actions []ScoreEvent
 				}
@@ -62,6 +65,13 @@ func parseRecap(raw []byte, id string) (Recap, error) {
 		return Recap{}, errors.New("wrong game")
 	}
 	r := Recap{Away: g.AwayTeam, Home: g.HomeTeam, At: time.Now().UTC(), Final: g.GameStatus == 3}
+	addArticle(&r.Clips, g.GameRecap)
+	var videos []json.RawMessage
+	if json.Unmarshal(page.Props.PageProps.HighlightVideos, &videos) == nil {
+		for _, raw := range videos {
+			addArticle(&r.Clips, raw)
+		}
+	}
 	if p.GameID != id {
 		return r, nil
 	}
@@ -103,6 +113,9 @@ func parseRecap(raw []byte, id string) (Recap, error) {
 func fillMissing(r *Recap, old Recap) {
 	if r.Away.TeamID != old.Away.TeamID || r.Home.TeamID != old.Home.TeamID || r.Away.Score != old.Away.Score || r.Home.Score != old.Home.Score {
 		return
+	}
+	if len(r.Clips) == 0 {
+		r.Clips = old.Clips
 	}
 	if len(r.Events) == 0 {
 		r.Events = old.Events

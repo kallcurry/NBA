@@ -19,6 +19,7 @@ const router = createRouter({
     { path: '/team/:id', component: Teams },
     { path: '/game/:id', component: () => import('./views/Match.vue') },
     { path: '/dual', component: Dual },
+    { path: '/media', component: () => import('./views/Media.vue') },
     { path: '/me', component: Me },
     { path: '/leaders', component: Leaders },
     { path: '/player/:id', component: Leaders },

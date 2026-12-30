@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Trophy, ListOrdered, Activity, ArrowUpRight } from '@lucide/vue'
 import { useSeason, pct } from '../season'
-import { club } from '../api'
+import { club, dateText } from '../api'
 import FollowStar from '../components/FollowStar.vue'
 import Recent from '../components/Recent.vue'
 import Bracket from '../components/Bracket.vue'
@@ -16,6 +16,9 @@ const route = useRoute(),
   r = computed(() => s.get(id)),
   play = route.path === '/playoffs'
 const schedule = useStore()
+function rememberGame(game: string) {
+  history.replaceState({ ...history.state, lastGame: game }, '')
+}
 watch(
   () => schedule.day,
   () => {
@@ -28,6 +31,11 @@ const reload = () => s.refresh(id)
 let interval: number
 onMounted(() => {
   reload()
+  const game = history.state?.lastGame
+  if (/^\d{10}$/.test(game))
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLAnchorElement>('.lastTen a[href*="' + game + '"]')?.focus(),
+    )
   interval = window.setInterval(reload, 1800000)
 })
 onUnmounted(() => clearInterval(interval))
@@ -76,7 +84,18 @@ onUnmounted(() => clearInterval(interval))
       <DatePicker />
       <div v-if="r?.LastTen?.length && !schedule.prefs.privacy" class="lastTen">
         <Activity :size="19" />近 {{ r.LastTen.length }} 场
-        <i v-for="(won, i) in r.LastTen" :key="i" :class="{ won }">{{ won ? '胜' : '负' }}</i>
+        <RouterLink
+          v-for="m in r.LastTen"
+          :key="m.ID"
+          :to="{ path: '/game/' + m.ID, query: { date: m.Date } }"
+          :class="{ won: m.Won }"
+          :aria-label="dateText(m.Date) + ' 对 ' + club(m.Opponent).name + ' ' + m.For + ' 比 ' + m.Against"
+          @click="rememberGame(m.ID)"
+          >{{ m.Won ? '胜' : '负'
+          }}<span
+            >{{ dateText(m.Date) }} · {{ club(m.Opponent).name }}　{{ m.For }} – {{ m.Against }}</span
+          ></RouterLink
+        >
       </div>
     </div>
     <Recent :id="id"

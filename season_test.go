@@ -10,9 +10,9 @@ import (
 )
 
 func TestSeasonRecord(t *testing.T) {
-	raw := []byte(`<script id="__NEXT_DATA__">{"props":{"pageProps":{"team":{"info":{"TEAM_ID":1610612744,"SEASON_YEAR":"2026-27","CONF_RANK":11,"W":16,"L":17},"ranks":{"PTS_PG":112.6},"schedule":[{"gameId":"0022600001","gameStatus":3,"homeTeam":{"teamId":1610612744,"score":99},"awayTeam":{"teamId":1610612741,"score":90}},{"gameId":"0042600101","gameStatus":1,"homeTeam":{"teamId":1610612744},"awayTeam":{"teamId":1610612741}}]}}}}</script>`)
+	raw := []byte(`<script id="__NEXT_DATA__">{"props":{"pageProps":{"team":{"info":{"TEAM_ID":1610612744,"SEASON_YEAR":"2026-27","CONF_RANK":11,"W":16,"L":17},"ranks":{"PTS_PG":112.6},"schedule":[{"gameId":"0022600001","gameDateTimeUTC":"2026-12-01T22:00:00Z","gameStatus":3,"homeTeam":{"teamId":1610612744,"score":99},"awayTeam":{"teamId":1610612741,"score":90}},{"gameId":"0042600101","gameStatus":1,"homeTeam":{"teamId":1610612744},"awayTeam":{"teamId":1610612741}}]}}}}</script>`)
 	r, err := parseTeam(raw, 44)
-	if err != nil || r.Rank != 11 || r.Wins != 16 || r.Points == nil || *r.Points != 112.6 || len(r.LastTen) != 1 || !r.LastTen[0] || len(r.Playoffs) != 1 {
+	if err != nil || r.Rank != 11 || r.Wins != 16 || r.Points == nil || *r.Points != 112.6 || len(r.LastTen) != 1 || !r.LastTen[0].Won || r.LastTen[0].Date != "2026-12-02" || r.LastTen[0].Opponent != 41 || r.LastTen[0].ID != "0022600001" || len(r.Playoffs) != 1 {
 		t.Fatal(r, err)
 	}
 	if _, err := parseTeam(raw, 45); err == nil {

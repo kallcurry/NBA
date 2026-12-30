@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strconv"
 	"sync"
 	"time"
@@ -18,12 +19,17 @@ type SeriesGame struct {
 	ID, Label, Text              string
 	A, B, AScore, BScore, Status int
 }
+type Result struct {
+	ID, Date               string
+	Opponent, For, Against int
+	Won                    bool
+}
 type Record struct {
 	Roster                             []Member
 	ID, Rank, Wins, Losses             int
 	Season                             string
 	Points, Allowed, Rebounds, Assists *float64
-	LastTen                            []bool
+	LastTen                            []Result
 	Playoffs                           []SeriesGame
 	At                                 time.Time
 	Stale                              bool
@@ -43,9 +49,9 @@ type teamPage struct {
 		Assists  *float64 `json:"AST_PG"`
 	}
 	Schedule []struct {
-		GameID, GameLabel, SeriesText string
-		GameStatus                    int
-		AwayTeam, HomeTeam            struct{ TeamID, Score int }
+		GameID, GameLabel, SeriesText, GameDateTimeUTC string
+		GameStatus                                     int
+		AwayTeam, HomeTeam                             struct{ TeamID, Score int }
 	}
 }
 
@@ -75,6 +81,7 @@ func parseTeam(raw []byte, id int) (Record, error) {
 			seen[p.ID] = true
 		}
 	}
+	used := map[string]bool{}
 	for _, g := range t.Schedule {
 		if !gameID.MatchString(g.GameID) || g.GameID[3:5] != i.Season[2:4] {
 			continue
@@ -84,12 +91,21 @@ func parseTeam(raw []byte, id int) (Record, error) {
 			continue
 		}
 		if g.GameID[:3] == "002" && g.GameStatus == 3 && a.Score != b.Score {
-			r.LastTen = append(r.LastTen, (a.TeamID == i.ID) == (a.Score > b.Score))
+			start, err := time.Parse(time.RFC3339, g.GameDateTimeUTC)
+			us, them := a, b
+			if us.TeamID != i.ID {
+				us, them = them, us
+			}
+			if err == nil && !used[g.GameID] && them.TeamID >= 1610612737 && them.TeamID <= 1610612766 && them.TeamID != i.ID {
+				used[g.GameID] = true
+				r.LastTen = append(r.LastTen, Result{g.GameID, start.In(beijing).Format(time.DateOnly), them.TeamID - 1610612700, us.Score, them.Score, us.Score > them.Score})
+			}
 		}
 		if (g.GameID[:3] == "004" || g.GameID[:3] == "005") && a.TeamID >= 1610612737 && a.TeamID <= 1610612766 && b.TeamID >= 1610612737 && b.TeamID <= 1610612766 {
 			r.Playoffs = append(r.Playoffs, SeriesGame{g.GameID, g.GameLabel, g.SeriesText, a.TeamID - 1610612700, b.TeamID - 1610612700, a.Score, b.Score, g.GameStatus})
 		}
 	}
+	sort.SliceStable(r.LastTen, func(i, j int) bool { return r.LastTen[i].Date < r.LastTen[j].Date })
 	if len(r.LastTen) > 10 {
 		r.LastTen = r.LastTen[len(r.LastTen)-10:]
 	}
@@ -109,8 +125,13 @@ func (a *App) Profile(id int) (Record, error) {
 	var cached Record
 	if db != nil {
 		var data []byte
-		if db.QueryRow("SELECT payload FROM profiles WHERE id=?", id).Scan(&data) == nil && json.Unmarshal(data, &cached) == nil && cached.ID == id && len(cached.Roster) > 0 && time.Since(cached.At) >= 0 && time.Since(cached.At) < 30*time.Minute {
-			return cached, nil
+		if db.QueryRow("SELECT payload FROM profiles WHERE id=?", id).Scan(&data) == nil {
+			if err := json.Unmarshal(data, &cached); err != nil {
+				// Older profiles stored booleans without game IDs. Never link partially decoded results.
+				cached.LastTen = nil
+			} else if age := time.Since(cached.At); cached.ID == id && len(cached.Roster) > 0 && age >= 0 && age < 30*time.Minute {
+				return cached, nil
+			}
 		}
 	}
 	r, err := fetchProfile(id)

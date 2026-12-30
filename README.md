@@ -7,13 +7,13 @@
 <p align="center">给 NBA 球迷的桌面记分牌。按北京时间查赛程，同屏追两场，赛后看分差。</p>
 
 <p align="center">
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.5/Courtside-windows-amd64.zip"><strong>下载 Windows 版 · ZIP</strong></a>　｜　
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.5/Courtside-linux-amd64.deb"><strong>下载 Linux 版 · DEB</strong></a>
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.6/Courtside-windows-amd64.zip"><strong>下载 Windows 版 · ZIP</strong></a>　｜　
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.6/Courtside-linux-amd64.deb"><strong>下载 Linux 版 · DEB</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/kallcurry/NBA/releases/tag/v2.0.0-beta.5">2.0 Beta 5 发布说明</a> ·
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.5/SHA256SUMS">校验文件</a> ·
+  <a href="https://github.com/kallcurry/NBA/releases/tag/v2.0.0-beta.6">2.0 Beta 6 发布说明</a> ·
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.6/SHA256SUMS">校验文件</a> ·
   <a href="https://github.com/kallcurry/NBA/issues">反馈问题</a>
 </p>
 
@@ -32,12 +32,14 @@
 - **追主队**　在「球队」点击星标关注主队，回到首页选「我的球队」。预约后，可提前 5、15 或 30 分钟收到应用内提醒，需保持应用运行。
 - **球队与季后赛**　点队名查看赛季表现、当前阵容与近期比赛。选择位置筛选球员，点卡片查看资料和收藏。季后赛晋级图从两侧连到总决赛，悬停查看晋级路线，附加赛可单独切换。
 - **双场追踪**　按 <kbd>D</kbd> 并排查看两场比赛的比分和节次，点击标题旁的队标切换对阵。
+- **近 10 场**　悬停胜负标记查看日期、对手与比分，点击进入对应比赛。按 Esc 返回原来的球队位置。
+- **场边资讯**　浏览 NBA 最新消息、集锦、高光与十佳球。单场详情也能查看官方发布的本场视频。标题保留原文，点击在浏览器打开 NBA 官网，播放受地区和账号权限限制。
 - **本场球员**　比赛开始后，进入详情可切换两队，查看出场时间、得分与其他技术统计。点击球员展开投篮、三分和罚球。未登场和未激活球员分开标明。
-- **赛后复盘**　进入比赛即可查看比分走势。悬停查看得分回合，切换全场、当前节和末两分钟，点击分节得分、球队对比或球员数据可在同一页快速定位。打算晚点看回放时，可提前在「我的」开启防剧透，隐藏比分。
+- **赛后复盘**　进入比赛即可查看比分走势。悬停查看得分回合，切换全场、当前节和末两分钟，点击分节得分、球队对比或球员数据可在同一页快速定位。打算晚点看回放时，可提前在「我的」开启防剧透，隐藏比分。点击「显示比分」即可关闭防剧透。
 
 [球队排名](https://github.com/kallcurry/NBA/blob/main/docs/standings.png) · [季后赛](https://github.com/kallcurry/NBA/blob/main/docs/playoffs.png) · [首页预览](https://github.com/kallcurry/NBA/blob/main/docs/desktop.png) · [双场追踪预览](https://github.com/kallcurry/NBA/blob/main/docs/dual.png) · [比分走势](https://github.com/kallcurry/NBA/blob/main/docs/recap.png)
 
-[比赛日历](./docs/calendar.png) · [球队阵容](./docs/roster.png) · [球队对比](./docs/comparison.png) · [球员技术统计](./docs/players.png)
+[场边资讯](./docs/media.png) · [比赛日历](./docs/calendar.png) · [球队阵容](./docs/roster.png) · [球队对比](./docs/comparison.png) · [球员技术统计](./docs/players.png)
 
 ## 快捷键
 
@@ -48,6 +50,7 @@
 | <kbd>←</kbd> / <kbd>→</kbd> | 在首页切换上一场、下一场 |
 | <kbd>D</kbd> | 当天至少有两场比赛时，打开双场追踪 |
 | <kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd> · <kbd>4</kbd> | 依次打开首页、球队、数据榜、我的 |
+| <kbd>5</kbd> | 打开场边资讯 |
 | <kbd>Esc</kbd> | 关闭弹窗或从详情页返回 |
 
 ## 关于比分和数据

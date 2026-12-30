@@ -32,7 +32,7 @@ export interface Standing {
   Allowed: number | null
   Rebounds: number | null
   Assists: number | null
-  LastTen: boolean[] | null
+  LastTen: { ID: string; Date: string; Opponent: number; For: number; Against: number; Won: boolean }[] | null
   At: string
   Stale: boolean
   Playoffs: SeriesGame[] | null
