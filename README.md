@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/kallcurry/NBA/main/web/icon.png" alt="" width="64" height="64">
+  <img src="./frontend/public/icon.png" alt="" width="64" height="64">
 </p>
 
 <h1 align="center">Courtside · 场边</h1>
@@ -7,13 +7,13 @@
 <p align="center">给 NBA 球迷的桌面记分牌。按北京时间查赛程，同屏追两场，赛后看分差。</p>
 
 <p align="center">
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.2/Courtside-windows-amd64.zip"><strong>下载 Windows 版 · ZIP</strong></a>　｜　
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.2/Courtside-linux-amd64.deb"><strong>下载 Linux 版 · DEB</strong></a>
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.3/Courtside-windows-amd64.zip"><strong>下载 Windows 版 · ZIP</strong></a>　｜　
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.3/Courtside-linux-amd64.deb"><strong>下载 Linux 版 · DEB</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/kallcurry/NBA/releases/tag/v2.0.0-beta.2">2.0 Beta 2 发布说明</a> ·
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.2/SHA256SUMS">校验文件</a> ·
+  <a href="https://github.com/kallcurry/NBA/releases/tag/v2.0.0-beta.3">2.0 Beta 3 发布说明</a> ·
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.3/SHA256SUMS">校验文件</a> ·
   <a href="https://github.com/kallcurry/NBA/issues">反馈问题</a>
 </p>
 
@@ -28,12 +28,13 @@
 
 ## 比赛日
 
-- **选场**　悬停比赛卡预览双方球员，点击进入详情。点击日期查看今天前后三天的赛程。
-- **追主队**　在「球队」搜索队名或缩写并关注，回到首页选「我的球队」。预约后，可提前 5、15 或 30 分钟收到应用内提醒，需保持应用运行。
-- **双场追踪**　按 <kbd>D</kbd> 并排查看两场比赛的比分和节次，点击下方队标切换对阵。
-- **赛后复盘**　打开「图文 / 数据」，查看每节得分和分差走势。打算晚点看回放时，可提前在「我的」开启防剧透，隐藏比分。
+- **选场**　正在进行的比赛优先，同组按开赛时间排列。悬停比赛卡预览双方球员，点击进入详情。点击日期查看今天前后三天的赛程。
+- **追主队**　在「球队」点击星标关注主队，回到首页选「我的球队」。预约后，可提前 5、15 或 30 分钟收到应用内提醒，需保持应用运行。
+- **球队与季后赛**　在东西部排名里点击球队，查看赛季胜率、场均得失分、篮板、助攻和最近十场。季后赛面板在暂无系列赛时按当前排名推演。
+- **双场追踪**　按 <kbd>D</kbd> 并排查看两场比赛的比分和节次，点击标题旁的队标切换对阵。
+- **赛后复盘**　打开「图文 / 数据」，悬停查看得分回合，切换全场、当前节和末两分钟，向下查看分节与投篮、篮板等技术统计。打算晚点看回放时，可提前在「我的」开启防剧透，隐藏比分。
 
-[首页预览](https://github.com/kallcurry/NBA/blob/main/docs/desktop.png) · [双场追踪预览](https://github.com/kallcurry/NBA/blob/main/docs/dual.png) · [逐节回顾预览](https://github.com/kallcurry/NBA/blob/main/docs/recap.png)
+[球队排名](https://github.com/kallcurry/NBA/blob/main/docs/standings.png) · [季后赛](https://github.com/kallcurry/NBA/blob/main/docs/playoffs.png) · [首页预览](https://github.com/kallcurry/NBA/blob/main/docs/desktop.png) · [双场追踪预览](https://github.com/kallcurry/NBA/blob/main/docs/dual.png) · [逐节回顾预览](https://github.com/kallcurry/NBA/blob/main/docs/recap.png)
 
 ## 快捷键
 
@@ -49,23 +50,24 @@
 ## 关于比分和数据
 
 - **视频直播**　场边不内置直播流。在「观赛渠道」选择 NBA 官方或腾讯体育后，会在浏览器打开对应平台。
+- **赛季数据**　取自 [NBA 球队资料](https://www.nba.com/teams)，本地缓存 30 分钟。季后赛从球队赛程汇总系列赛胜场，排名推演不代表官方确认。
+- **动效**　在「我的」开启「减少动效」可关闭入场动画与动态背景。
 - **比分更新**　赛程来自 [NBA 比赛页](https://www.nba.com/games)。每轮请求完成 10 秒后再同步，切回窗口或重新联网会立即查询。数据源可能有延迟，看到「离线缓存」时，显示的是上次成功获取的比分。
-- **图文和榜单**　逐节回顾按各节得分生成，暂不提供逐回合记录。数据榜可按得分、篮板、助攻、抢断和盖帽排序，范围限于所选比赛日各队的代表球员。
-- **本机保存**　关注的球队、收藏的球员、预约和偏好都留在当前设备。
+- **图文和榜单**　得分走势来自 NBA 比赛详情，按比分变化计算交替领先、战平、最大领先和最长连续得分。逐回合未同步或与比分不符时只展示分节数据。数据榜可按得分、篮板、助攻、抢断和盖帽排序，范围限于所选比赛日各队的代表球员。
+- **本机保存**　关注的球队、收藏的球员、预约和偏好都留在当前设备。Beta 3 更换了桌面运行环境，旧版关注和预约可能需要重新设置。
 
 <details>
 <summary><strong>从源码构建</strong></summary>
 
-在 Linux amd64 上准备 Go 1.24+、GCC、make、zip、dpkg-dev、GTK 3 和 WebKitGTK 4.1。Go 管理原生窗口、请求与缓存，系统 WebView 加载内嵌的 HTML、CSS 和 JavaScript。
+在 Linux amd64 上准备 Go 1.26+、Node.js 24、npm、GCC、make、zip、dpkg-dev、GTK 3 和 WebKitGTK 4.1 开发包（Ubuntu 安装 libgtk-3-dev、libwebkit2gtk-4.1-dev）。Go 与 Wails 管理窗口及数据接口，SQLite 缓存赛程。前端采用 Vue 3、TypeScript、Pinia 和 Vue Router，Vite 构建页面，ECharts 绘制分差走势。
 
 ```sh
 git clone https://github.com/kallcurry/NBA.git
 cd NBA
-make test
-make package
+make test package
 ```
 
-`dist/` 中包含 Windows ZIP、Linux DEB 和 `SHA256SUMS`。Windows 使用 WebView2，Linux 使用 GTK 3 和 WebKitGTK。应用启动时在本机 `127.0.0.1:45327` 运行数据服务，同一时间只能启动一个实例。可用 `courtside -serve` 单独运行服务以排查问题。
+`dist/` 中包含 Windows ZIP、Linux DEB 和 `SHA256SUMS`。Windows 使用 WebView2，Linux 使用 GTK 3 和 WebKitGTK。桌面版通过 Wails 调用 Go。仅在诊断模式下用 `courtside -serve` 启动 `127.0.0.1:45327`。
 
 </details>
 

@@ -1,86 +1,156 @@
 package main
 
 import (
+	"context"
+	"database/sql"
 	"embed"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
 	"log"
-	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
+	"strconv"
 	"time"
+
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
+	_ "modernc.org/sqlite"
 )
 
-//go:embed web
-var assets embed.FS
+//go:embed all:frontend/dist
+var files embed.FS
 
-func main() {
-	runtime.LockOSThread()
-	headless := flag.Bool("serve", false, "run without a desktop window")
-	flag.Parse()
-	dir, err := os.UserCacheDir()
-	if err != nil {
-		log.Fatal(err)
+//go:embed frontend/public/icon.png
+var icon []byte
+
+type App struct {
+	ctx    context.Context
+	scores *feed
+}
+
+func (a *App) Board(date string) (Board, error) {
+	day, err := time.ParseInLocation(time.DateOnly, date, beijing)
+	if err != nil || time.Since(day).Abs() > 40*24*time.Hour {
+		return Board{}, errors.New("invalid day")
 	}
-	dir = filepath.Join(dir, "Courtside", "scores")
-	if err = os.MkdirAll(dir, 0700); err != nil {
-		log.Fatal(err)
+	return a.scores.board(day), nil
+}
+
+var channels = map[string]string{"nba": "https://www.nba.com/watch/", "qq": "https://sports.qq.com/nba/"}
+
+func (a *App) OpenChannel(id string) error {
+	target, ok := channels[id]
+	if !ok {
+		return errors.New("unknown channel")
 	}
-	service := &feed{dir: dir, fetch: fetchDay, cache: make(map[string]snapshot)}
+	runtime.BrowserOpenURL(a.ctx, target)
+	return nil
+}
+
+// Keep the diagnostic HTTP endpoint separate from the native app.
+func (a *App) serve(assets fs.FS) error {
+	const host = "127.0.0.1:45327"
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST /open/{platform}", openWatch)
-	files, _ := fs.Sub(assets, "web")
-	mux.Handle("GET /", http.FileServer(http.FS(files)))
-	mux.HandleFunc("GET /api/board", func(w http.ResponseWriter, r *http.Request) {
-		day, err := time.ParseInLocation(time.DateOnly, r.URL.Query().Get("date"), beijing)
-		if err != nil || time.Since(day).Abs() > 40*24*time.Hour {
-			http.Error(w, "invalid day", 400)
+	mux.Handle("GET /", http.FileServer(http.FS(assets)))
+	mux.HandleFunc("GET /api/recap/{slug}", func(w http.ResponseWriter, r *http.Request) {
+		report, e := a.Recap(r.PathValue("slug"))
+		if e != nil {
+			http.Error(w, "recap unavailable", 503)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(service.board(day))
+		json.NewEncoder(w).Encode(report)
 	})
-	l, err := net.Listen("tcp4", "127.0.0.1:45327")
-	if err != nil {
-		log.Fatal(err)
-	}
-	base := "http://" + l.Addr().String()
-	server := &http.Server{ReadHeaderTimeout: 4 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host != l.Addr().String() {
+	mux.HandleFunc("GET /api/team/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, _ := strconv.Atoi(r.PathValue("id"))
+		team, e := a.Profile(id)
+		if e != nil {
+			http.Error(w, "team unavailable", 503)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(team)
+	})
+	mux.HandleFunc("GET /api/board", func(w http.ResponseWriter, r *http.Request) {
+		board, err := a.Board(r.URL.Query().Get("date"))
+		if err != nil {
+			http.Error(w, err.Error(), 400)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		json.NewEncoder(w).Encode(board)
+	})
+	server := http.Server{Addr: host, ReadHeaderTimeout: 4 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != host {
 			http.Error(w, "invalid host", 403)
 			return
 		}
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https://cdn.nba.com data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
 		mux.ServeHTTP(w, r)
 	})}
-	fmt.Println(base)
-	if *headless {
-		log.Fatal(server.Serve(l))
-	}
-	go server.Serve(l)
-	defer server.Close()
-	window(base)
+	fmt.Println("http://" + host)
+	return server.ListenAndServe()
 }
-func openWatch(w http.ResponseWriter, r *http.Request) {
-	target := map[string]string{"nba": "https://www.nba.com/watch/", "qq": "https://sports.qq.com/nba/"}[r.PathValue("platform")]
-	if target == "" || r.Header.Get("X-Courtside") != "1" || r.Header.Get("Origin") != "http://"+r.Host {
-		http.Error(w, "denied", 403)
-		return
+
+func openStore(dir string) (*sql.DB, error) {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
 	}
-	command := exec.Command("xdg-open", target)
-	if runtime.GOOS == "windows" {
-		command = exec.Command("rundll32.exe", "url.dll,FileProtocolHandler", target)
+	db, err := sql.Open("sqlite", filepath.Join(dir, "scores.db"))
+	if err != nil {
+		return nil, err
 	}
-	if err := command.Start(); err != nil {
-		http.Error(w, "open failed", 500)
-		return
+	db.SetMaxOpenConns(1)
+	_, err = db.Exec("PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS recaps(id TEXT PRIMARY KEY, payload BLOB NOT NULL); CREATE TABLE IF NOT EXISTS profiles(id INTEGER PRIMARY KEY, payload BLOB NOT NULL); CREATE TABLE IF NOT EXISTS scores(day TEXT PRIMARY KEY, payload BLOB NOT NULL); DELETE FROM scores WHERE day < date('now','-45 days')")
+	if err != nil {
+		db.Close()
+		return nil, err
 	}
-	go command.Wait()
-	w.WriteHeader(204)
+	return db, nil
+}
+
+func main() {
+	headless := flag.Bool("serve", false, "serve diagnostic UI on loopback")
+	flag.Parse()
+	dir, err := os.UserCacheDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	dir = filepath.Join(dir, "Courtside")
+	cache := filepath.Join(dir, "scores")
+	db, err := openStore(cache)
+	if err != nil {
+		log.Print(err)
+	} else {
+		defer db.Close()
+	}
+	app := &App{scores: &feed{dir: cache, db: db, fetch: fetchDay, cache: map[string]snapshot{}}}
+	assets, err := fs.Sub(files, "frontend/dist")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if *headless {
+		log.Fatal(app.serve(assets))
+	}
+	err = wails.Run(&options.App{
+		Title: "Courtside", Width: 1320, Height: 836, MinWidth: 960, MinHeight: 640,
+		Frameless: true, BackgroundColour: options.NewRGBA(8, 12, 21, 0),
+		AssetServer: &assetserver.Options{Assets: assets},
+		OnStartup:   func(ctx context.Context) { app.ctx = ctx },
+		Bind:        []interface{}{app},
+		Linux:       &linux.Options{Icon: icon, ProgramName: "courtside", WindowIsTranslucent: true, WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand},
+		Windows:     &windows.Options{Theme: windows.Dark, WebviewIsTransparent: true, WebviewUserDataPath: filepath.Join(dir, "WebView2"), DisablePinchZoom: true},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
 }

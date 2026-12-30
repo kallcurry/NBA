@@ -10,12 +10,27 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.x'
-      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0t64 dpkg-dev zip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev dpkg-dev zip xvfb xdotool xauth
       - run: make test package
+      - run: npm --prefix frontend test
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+      - name: Launch packaged Linux app and check Vue readiness
+        run: |
+          dpkg-deb -x dist/Courtside-linux-amd64.deb linux
+          xvfb-run -a bash tests/linux.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Courtside-desktop
-          path: dist/*
+          path: |
+            dist/Courtside-windows-amd64.zip
+            dist/Courtside-linux-amd64.deb
+            dist/SHA256SUMS
   windows-smoke:
     runs-on: windows-latest
     needs: package
@@ -24,7 +39,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Courtside-desktop
-      - name: Test packaged Windows window and server
+      - name: Test packaged Windows window and Vue bridge
         shell: pwsh
         run: |
           Expand-Archive Courtside-windows-amd64.zip -DestinationPath app
@@ -34,11 +49,13 @@ jobs:
               Start-Sleep -Seconds 1
               $app.Refresh()
               if ($app.HasExited) { throw "Desktop process exited" }
-              if ($app.MainWindowHandle -ne 0 -and $app.Responding) { break }
+              if ($app.MainWindowHandle -ne 0 -and $app.Responding -and $app.MainWindowTitle -eq "Courtside · 场边") { break }
             }
             if ($app.MainWindowHandle -eq 0 -or !$app.Responding) { throw "No responsive window" }
-            $page = Invoke-WebRequest http://127.0.0.1:45327/
-            if ($page.StatusCode -ne 200 -or !$page.Content.Contains('data-window="csMax"')) { throw 'Missing UI' }
+            if ($app.MainWindowTitle -ne "Courtside · 场边") { throw "Vue did not signal readiness via Wails" }
+            Add-Type -AssemblyName System.Drawing
+            $icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path .\app\Courtside.exe).Path)
+            if ($null -eq $icon -or $icon.ToBitmap().GetPixel(0,0).A -ne 0) { throw "Invalid taskbar icon" }
             Add-Type -Name Window -Namespace Smoke -MemberDefinition @'
               [System.Runtime.InteropServices.DllImport("user32.dll")]
               public static extern bool ShowWindowAsync(System.IntPtr window, int action);

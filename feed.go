@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,6 +47,7 @@ type Board struct {
 	Stale bool
 }
 type feed struct {
+	db    *sql.DB
 	mu    sync.Mutex
 	locks sync.Map
 	dir   string
@@ -138,7 +140,15 @@ func (f *feed) day(date string) (snapshot, bool) {
 	prev, ok := f.cache[date]
 	path := filepath.Join(f.dir, date+".json")
 	if !ok && f.dir != "" {
-		if b, e := os.ReadFile(path); e == nil {
+		var b []byte
+		if f.db != nil {
+			_ = f.db.QueryRow("SELECT payload FROM scores WHERE day=?", date).Scan(&b)
+		}
+		// Beta 2 snapshots remain available on the first offline launch.
+		if len(b) == 0 {
+			b, _ = os.ReadFile(path)
+		}
+		if len(b) > 0 {
 			if json.Unmarshal(b, &prev) != nil {
 				prev = snapshot{}
 			}
@@ -169,8 +179,13 @@ func (f *feed) day(date string) (snapshot, bool) {
 	defer f.mu.Unlock()
 	f.cache[date] = next
 	if f.dir != "" {
-		if b, e := json.Marshal(next); e == nil && os.WriteFile(path+".tmp", b, 0600) == nil {
-			os.Rename(path+".tmp", path)
+		if b, e := json.Marshal(next); e == nil {
+			if f.db != nil {
+				_, e = f.db.Exec("INSERT OR REPLACE INTO scores(day,payload) VALUES(?,?)", date, b)
+			}
+			if (f.db == nil || e != nil) && os.WriteFile(path+".tmp", b, 0600) == nil {
+				os.Rename(path+".tmp", path)
+			}
 		}
 	}
 	return next, true

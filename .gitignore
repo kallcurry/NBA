@@ -12,3 +12,7 @@ screenshots/*.tmp
 /dist/
 /docs/audit/arena/
 *.apk
+/frontend/dist/
+/frontend/wailsjs/
+*.syso
+/build/bin/

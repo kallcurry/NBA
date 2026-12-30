@@ -1,0 +1,152 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type ScoreEvent struct {
+	Period                                  int
+	Clock, PlayerName, ScoreHome, ScoreAway string
+}
+type BoxStats struct{ FieldGoalsMade, FieldGoalsAttempted, ThreePointersMade, ThreePointersAttempted, FreeThrowsMade, FreeThrowsAttempted, ReboundsTotal, ReboundsOffensive, Assists, Steals, Blocks, Turnovers, FoulsPersonal int }
+type GameSide struct {
+	TeamID, Score int
+	Statistics    *BoxStats
+}
+type Recap struct {
+	Away, Home GameSide
+	Events     []ScoreEvent
+	At         time.Time
+	Final      bool
+}
+
+var matchupID = regexp.MustCompile(`^[a-z]{3}-vs-[a-z]{3}-[0-9]{10}$`)
+var clockCode = regexp.MustCompile(`^PT(\d{1,2})M(\d{1,2}(?:\.\d+)?)S$`)
+
+func parseRecap(raw []byte, id string) (Recap, error) {
+	_, s, ok := bytes.Cut(raw, []byte(`id="__NEXT_DATA__"`))
+	if !ok {
+		return Recap{}, errors.New("missing NBA game page")
+	}
+	_, s, _ = bytes.Cut(s, []byte(">"))
+	s, _, _ = bytes.Cut(s, []byte("</script>"))
+	var page struct {
+		Props struct {
+			PageProps struct {
+				Game struct {
+					GameID             string
+					GameStatus         int
+					AwayTeam, HomeTeam GameSide
+				}
+				PlayByPlay struct {
+					GameID  string
+					Actions []ScoreEvent
+				}
+			}
+		}
+	}
+	if err := json.Unmarshal(s, &page); err != nil {
+		return Recap{}, err
+	}
+	g, p := page.Props.PageProps.Game, page.Props.PageProps.PlayByPlay
+	if g.GameID != id || g.GameStatus < 2 {
+		return Recap{}, errors.New("wrong game")
+	}
+	r := Recap{Away: g.AwayTeam, Home: g.HomeTeam, At: time.Now().UTC(), Final: g.GameStatus == 3}
+	if p.GameID != id {
+		return r, nil
+	}
+	// Reject partial or corrected play feeds instead of inventing scoring runs.
+	var events []ScoreEvent
+	x, y, period, remaining := 0, 0, 0, 0.0
+	for _, v := range p.Actions {
+		if v.ScoreAway == "" || v.ScoreHome == "" {
+			continue
+		}
+		a, ea := strconv.Atoi(v.ScoreAway)
+		b, eb := strconv.Atoi(v.ScoreHome)
+		if ea != nil || eb != nil || a < x || b < y || a-x+b-y > 3 || (a > x && b > y) {
+			return r, nil
+		}
+		if a == x && b == y {
+			continue
+		}
+		m := clockCode.FindStringSubmatch(v.Clock)
+		if m == nil {
+			return r, nil
+		}
+		min, _ := strconv.Atoi(m[1])
+		sec, _ := strconv.ParseFloat(m[2], 64)
+		left := float64(min*60) + sec
+		if v.Period < 1 || v.Period < period || (v.Period == period && left > remaining) || left > 720 || (v.Period > 4 && left > 300) {
+			return r, nil
+		}
+		x, y, period, remaining = a, b, v.Period, left
+		events = append(events, v)
+	}
+	if x == r.Away.Score && y == r.Home.Score {
+		r.Events = events
+	}
+	return r, nil
+}
+func (a *App) Recap(slug string) (Recap, error) {
+	if !matchupID.MatchString(slug) {
+		return Recap{}, errors.New("invalid matchup")
+	}
+	id := slug[len(slug)-10:]
+	db := a.scores.db
+	var cached Recap
+	if db != nil {
+		var buf []byte
+		if db.QueryRow("SELECT payload FROM recaps WHERE id=?", id).Scan(&buf) == nil && json.Unmarshal(buf, &cached) == nil {
+			ttl := 8 * time.Second
+			if cached.Final && len(cached.Events) > 0 {
+				ttl = 12 * time.Hour
+			}
+			if age := time.Since(cached.At); age >= 0 && age < ttl {
+				return cached, nil
+			}
+		}
+	}
+	r, err := requestRecap(slug, id)
+	if err != nil {
+		if cached.Final && cached.At.After(time.Time{}) {
+			return cached, nil
+		}
+		return Recap{}, err
+	}
+	if db != nil {
+		if buf, e := json.Marshal(r); e == nil {
+			_, _ = db.Exec("INSERT OR REPLACE INTO recaps(id,payload) VALUES(?,?)", id, buf)
+		}
+	}
+	return r, nil
+}
+func requestRecap(slug, id string) (Recap, error) {
+	req, err := http.NewRequest("GET", "https://www.nba.com/game/"+strings.ToLower(slug)+"/play-by-play", nil)
+	if err != nil {
+		return Recap{}, err
+	}
+	req.Header.Set("User-Agent", "Mozilla/5.0")
+	res, err := nbaClient.Do(req)
+	if err != nil {
+		return Recap{}, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		return Recap{}, errors.New("NBA game unavailable")
+	}
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 10<<20))
+	if err != nil {
+		return Recap{}, err
+	}
+	return parseRecap(raw, id)
+}
