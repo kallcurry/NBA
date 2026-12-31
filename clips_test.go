@@ -9,7 +9,7 @@ import (
 func TestDomesticVideo(t *testing.T) {
 	raw := []byte(`{"data":{"totalList":[{"vid":"w410399hddi","title":"赛后","duration":"00:03:46","type":"video","isPay":"0","cateDesc":"集锦","checkUpTime":"2026-12-31 10:49:24"}]}}`)
 	items := gameClips(raw)
-	if len(items) != 1 || items[0].Date != "2026-12-31T02:49:24Z" || videoURL(items[0].Link) != "https://v.qq.com/txp/iframe/player.html?vid=w410399hddi" {
+	if len(items) != 1 || items[0].Date != "2026-12-31T02:49:24Z" || videoURL(items[0].Link) != "" {
 		t.Fatal(items)
 	}
 	for _, bad := range []string{strings.Replace(string(raw), `"0"`, `"1"`, 1), strings.Replace(string(raw), "w410399hddi", "?redirect=x", 1)} {
@@ -22,8 +22,8 @@ func TestDomesticVideo(t *testing.T) {
 			t.Fatal(bad)
 		}
 	}
-	if videoURL("https://china.nba.cn/videos") == "" {
-		t.Fatal("missing China entry")
+	if videoURL("https://china.nba.cn/videos") != "" {
+		t.Fatal("channel is not a video")
 	}
 	s := sources{get: func(url string) ([]byte, error) {
 		if strings.HasSuffix(url, ".htm") && strings.Contains(url, "/record/") {

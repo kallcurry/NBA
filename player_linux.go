@@ -18,7 +18,7 @@ static void shape(GtkWidget *widget,GtkAllocation *a,gpointer data){
   gdk_window_input_shape_combine_region(w,NULL,0,0);
   return;
  }
- int r=MIN(18,MIN(a->width,a->height)/2);
+ int r=MIN(20,MIN(a->width,a->height)/2);
  cairo_rectangle_int_t body={0,r,a->width,a->height-2*r};
  cairo_region_t *mask=cairo_region_create_rectangle(&body);
  for(int y=0;y<r;y++){
@@ -33,6 +33,20 @@ static void shape(GtkWidget *widget,GtkAllocation *a,gpointer data){
  gdk_window_input_shape_combine_region(w,mask,0,0);
  cairo_region_destroy(mask);
 }
+static gboolean shapeMain(gpointer data){
+ GList *all=gtk_window_list_toplevels();
+ for(GList *p=all;p;p=p->next){
+  GtkWidget *widget=GTK_WIDGET(p->data);
+  if(!gtk_widget_get_realized(widget)||!g_str_has_prefix(gtk_window_get_title(GTK_WINDOW(widget))?:"", "Courtside"))continue;
+  g_signal_connect(widget,"size-allocate",G_CALLBACK(shape),NULL);
+  GtkAllocation a;
+  gtk_widget_get_allocation(widget,&a);
+  shape(widget,&a,NULL);
+ }
+ g_list_free(all);
+ return G_SOURCE_REMOVE;
+}
+static void roundMain(){g_idle_add(shapeMain,NULL);}
 static gboolean fullscreen(GtkWidget *view,gpointer win){gtk_window_fullscreen(GTK_WINDOW(win));return TRUE;}
 static gboolean restore(GtkWidget *view,gpointer win){gtk_window_unfullscreen(GTK_WINDOW(win));return TRUE;}
 static int catalog;
@@ -76,6 +90,10 @@ static void playClip(char *url,char *hint,int scan){
  webkit_user_script_unref(script);
  GdkRGBA bg={0.03,0.05,0.09,1};
  webkit_web_view_set_background_color(WEBKIT_WEB_VIEW(view),&bg);
+ GtkCssProvider *theme=gtk_css_provider_new();
+ gtk_css_provider_load_from_data(theme,"window,webview {background:#080d17;}",-1,NULL);
+ gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),GTK_STYLE_PROVIDER(theme),GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+ g_object_unref(theme);
  gtk_container_add(GTK_CONTAINER(win),view);
  g_signal_connect(win,"destroy",G_CALLBACK(gtk_main_quit),NULL);
  g_signal_connect(view,"enter-fullscreen",G_CALLBACK(fullscreen),win);
@@ -94,6 +112,8 @@ import (
 	"runtime"
 	"unsafe"
 )
+
+func roundMainWindow() { C.roundMain() }
 
 func playClip(url string) {
 	runtime.LockOSThread()

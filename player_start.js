@@ -9,6 +9,7 @@
   const mount = () => {
     const root=document.documentElement
     if (!root) return false
+    root.style.backgroundColor='#080d17'
     const style=document.createElement('style')
     style.textContent=`
       html, body { overflow:hidden!important;background:#080d17!important }
@@ -62,7 +63,7 @@
         const reject=[...document.querySelectorAll('button')].find(b=>/^(Reject Advertising Cookies|Reject All|Reject All Cookies|Decline All)$/i.test(b.textContent.trim()))
         if(reject&&reject.getBoundingClientRect().width)reject.click()
         const play=document.querySelector('button[aria-label="play" i],button[aria-label="play video" i],.vjs-big-play-button')
-        if(play && !tapped && v?.paused && ticks>15){tapped=true;v.muted=true;play.click()}
+        if(play && !tapped && v?.paused && ticks>28){tapped=true;v.muted=true;play.click()}
       }
       if(!v||!surface)return
       if(!tried && v.paused && (v.readyState>=2 || global&&v.currentSrc)){
@@ -70,10 +71,9 @@
         v.muted=true
         Promise.resolve(v.play()).catch(()=>{})
       }
-      if(active || v.currentTime<0.1 || !(v.getVideoPlaybackQuality().totalVideoFrames>1))return
+      if(active || !Number.isFinite(v.duration)|| v.currentTime<0.1 || !(v.getVideoPlaybackQuality().totalVideoFrames>1))return
       if(cn && expected && Math.abs(expected-v.duration)>2){fail(true);return}
       surface.classList.add('court-surface')
-      v.muted=false
       root.setAttribute('data-court-playing','')
       cover.style.display='none'
       active=true

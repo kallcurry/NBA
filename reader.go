@@ -78,12 +78,10 @@ func (a *App) readHTTP(w http.ResponseWriter, r *http.Request) {
 var qqVideo = regexp.MustCompile(`^https://v\.qq\.com/x/page/([a-zA-Z0-9]{11})\.html$`)
 
 func videoURL(link string) string {
-	if cnArticle.MatchString(link) || link == cnCenter || link == channels["qq"] {
+	if cnArticle.MatchString(link) {
 		return link
 	}
-	if m := qqVideo.FindStringSubmatch(link); m != nil {
-		return "https://v.qq.com/txp/iframe/player.html?vid=" + m[1]
-	}
+
 	if !official.MatchString(link) || !strings.Contains(link, "/watch/video/") {
 		return ""
 	}
@@ -111,6 +109,7 @@ func (a *App) OpenClip(v Story) error {
 		for _, candidate := range chinaCards() {
 			if sameEdition(candidate, v) {
 				link = candidate.Link
+				v = candidate
 				break
 			}
 		}
@@ -177,11 +176,11 @@ func playerScript() string {
  const samples=[...document.querySelectorAll('video')].map(v=>{
  const frames=v.getVideoPlaybackQuality().totalVideoFrames
  if(window.chrome?.webview&&!v.paused&&frames>0&&document.documentElement.hasAttribute('data-court-playing'))window.chrome.webview.postMessage(['frames',Math.round(v.duration),Math.floor(v.currentTime),frames].join(':'))
- return [v.currentTime,v.duration,v.videoWidth,frames,v.paused,v.readyState,v.error?.code,v.networkState]
+ return [v.currentTime,v.duration,v.videoWidth,frames,v.paused,v.readyState,v.error?.code,v.networkState,v.muted]
  })
  if(window.chrome?.webview && !document.documentElement.hasAttribute('data-court-playing')){
  const v=document.querySelector('video')
- window.chrome.webview.postMessage('diag:'+JSON.stringify(samples)+':'+String(v?.muted)+':'+String(v?.error?.code)+':'+String(!!document.querySelector('[aria-label=play i]')))
+ window.chrome.webview.postMessage('diag:'+JSON.stringify(samples)+':'+String(v?.muted)+':'+String(v?.error?.code)+':'+JSON.stringify([document.visibilityState,document.querySelector('[aria-label="play" i]')?.className,document.querySelector('video')?.parentElement?.className,(document.body?.innerText||'').match(/(?:unavailable|not available|blocked|error|sorry|privacy choices|invalid|network|unfortunately|permission|unable|restricted|location)/ig)?.slice(0,5)]))
  }
  console.log("CS-MEDIA "+JSON.stringify(samples))
  },2000)

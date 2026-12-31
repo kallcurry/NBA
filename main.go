@@ -21,6 +21,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	_ "modernc.org/sqlite"
 )
@@ -45,14 +46,14 @@ func (a *App) Board(date string) (Board, error) {
 	return a.scores.board(day), nil
 }
 
-var channels = map[string]string{"nba": "https://china.nba.cn/videos", "qq": "https://sports.qq.com/nba/"}
+var channels = map[string]string{"nba": "https://www.nba.com/watch/", "qq": "https://sports.qq.com/nba/"}
 
 func (a *App) OpenChannel(id string) error {
 	target, ok := channels[id]
 	if !ok {
 		return errors.New("unknown channel")
 	}
-	return a.OpenStory(target)
+	return runtime.ClipboardSetText(a.ctx, target)
 }
 
 // Keep the diagnostic HTTP endpoint separate from the native app.
@@ -183,6 +184,7 @@ func main() {
 		Frameless: true, BackgroundColour: options.NewRGBA(8, 12, 21, 0),
 		AssetServer: &assetserver.Options{Assets: assets, Handler: images},
 		OnStartup:   func(ctx context.Context) { app.ctx = ctx },
+		OnDomReady:  func(context.Context) { roundMainWindow() },
 		Bind:        []interface{}{app},
 		Linux:       &linux.Options{Icon: icon, ProgramName: "courtside", WindowIsTranslucent: true, WebviewGpuPolicy: linux.WebviewGpuPolicyOnDemand},
 		Windows:     &windows.Options{Theme: windows.Dark, WebviewIsTransparent: true, WebviewUserDataPath: filepath.Join(dir, "WebView2"), DisablePinchZoom: true},

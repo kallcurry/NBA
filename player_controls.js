@@ -18,6 +18,7 @@
       </style><div></div>`;
     for (const [cmd, label, path] of [
       ["move", "拖动窗口", "M6 4h1m3 0h1M6 8h1m3 0h1M6 12h1m3 0h1"],
+      ["sound", "打开声音", "M2 6h3l4-3v10l-4-3H2zM11 6l4 4m0-4-4 4"],
       ["min", "最小化", "M2 8h12"],
       ["max", "最大化或还原", "M3 3h10v10H3z"],
       ["close", "关闭", "M3 3l10 10M3 13L13 3"],
@@ -33,7 +34,17 @@
         button.onmousedown = (e) => {
           if (!e.button) send(cmd);
         };
-      else button.onclick = () => send(cmd);
+      else if(cmd==='sound'){
+        const update=()=>{
+          const v=document.querySelector('video')
+          const muted=!v||v.muted||v.volume===0
+          button.title=muted?'打开声音 (M)':'静音 (M)'
+          button.setAttribute('aria-label',button.title)
+          button.querySelector('path').setAttribute('d', muted?path:'M2 6h3l4-3v10l-4-3H2zM11 5q3 3 0 6M13 3q4 5 0 10')
+        }
+        document.addEventListener('volumechange',update,true)
+        button.onclick=()=>{const v=document.querySelector('video');if(v){if(v.volume===0){v.volume=.7;v.muted=false}else v.muted=!v.muted;update()}}
+      }else button.onclick = () => send(cmd);
       root.querySelector("div").appendChild(button);
     }
     document.documentElement.appendChild(host);

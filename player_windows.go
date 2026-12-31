@@ -65,12 +65,13 @@ func playClip(url string) {
 	if !view.Embed(hwnd) {
 		return
 	}
+	view.SetBackgroundColour(8, 13, 23, 255)
 	gdi := windows.NewLazySystemDLL("gdi32.dll")
 	round := func(width, height uintptr, maximized bool) {
 		var region uintptr
 		if !maximized {
 			dpi, _, _ := ui.NewProc("GetDpiForWindow").Call(hwnd)
-			diameter := 36 * dpi / 96
+			diameter := 40 * dpi / 96
 			region, _, _ = gdi.NewProc("CreateRoundRectRgn").Call(0, 0, width+1, height+1, diameter, diameter)
 		}
 		ok, _, _ := ui.NewProc("SetWindowRgn").Call(hwnd, region, 1)
@@ -103,6 +104,7 @@ func playClip(url string) {
 	}
 	if !indexing {
 		ui.NewProc("ShowWindow").Call(hwnd, 5)
+		view.Focus()
 	}
 	view.Resize()
 	round(980, 590, false)
@@ -121,3 +123,5 @@ func playClip(url string) {
 	}
 	runtime.KeepAlive(view)
 }
+
+func roundMainWindow() {}
