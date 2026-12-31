@@ -1,0 +1,35 @@
+name: Windows video diagnostics
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Successful Desktop run ID on main
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  playback:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate build origin
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.run }}
+        run: |
+          if ($env:BUILD -notmatch '^[0-9]+$') { throw 'Invalid build' }
+          $r = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD" | ConvertFrom-Json
+          if ($r.event -ne 'push' -or $r.head_branch -ne 'main' -or $r.path -ne '.github/workflows/desktop.yml' -or $r.conclusion -ne 'success') { throw 'Unexpected build origin' }
+      - uses: actions/download-artifact@v4
+        with:
+          name: Courtside-desktop
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Inspect main content in packaged WebView2
+        shell: pwsh
+        run: |
+          Expand-Archive Courtside-windows-amd64.zip -DestinationPath app
+          node tests/windows-media.mjs
