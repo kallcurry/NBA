@@ -76,7 +76,85 @@ func (a *App) readHTTP(w http.ResponseWriter, r *http.Request) {
 var qqVideo = regexp.MustCompile(`^https://v\.qq\.com/x/page/([a-zA-Z0-9]{11})\.html$`)
 
 func videoURL(link string) string {
-	if link == "https://china.nba.cn/videos" {
+	if regexp.MustCompile(`^https://china[.]nba[.]cn/article/[0-9]{16}package main
+
+import (
+	"bytes"
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"html"
+	"net/http"
+	"os"
+	"os/exec"
+	"regexp"
+	"strings"
+	"sync"
+)
+
+func parseStory(page []byte, link string) (string, error) {
+	_, body, _ := bytes.Cut(page, []byte(`id="__NEXT_DATA__"`))
+	_, body, _ = bytes.Cut(body, []byte(">"))
+	body, _, _ = bytes.Cut(body, []byte("</script>"))
+	var data struct {
+		Props struct {
+			PageProps struct {
+				Article struct{ ContentText, Permalink string }
+			}
+		}
+	}
+	if json.Unmarshal(body, &data) != nil {
+		return "", unavailable
+	}
+	art := data.Props.PageProps.Article
+	if strings.TrimSuffix(art.Permalink, "/") != strings.TrimSuffix(link, "/") || strings.TrimSpace(art.ContentText) == "" {
+		return "", unavailable
+	}
+	return html.UnescapeString(strings.TrimSpace(art.ContentText)), nil
+}
+func (a *App) ReadStory(link string) (string, error) {
+	if !official.MatchString(link) || !strings.Contains(link, "/news/") {
+		return "", unavailable
+	}
+	raw, e := publicData(link)
+	if e == nil {
+		if text, err := parseStory(raw, link); err == nil {
+			a.cacheStory(link, []byte(text))
+			return text, nil
+		}
+	}
+	if text := a.savedStory(link); len(text) > 0 {
+		return string(text), nil
+	}
+	return "", unavailable
+}
+func (a *App) cacheStory(link string, raw []byte) {
+	if a.scores != nil && a.scores.db != nil {
+		_, _ = a.scores.db.Exec("INSERT OR REPLACE INTO stories(link,payload,saved) VALUES(?,?,unixepoch())", link, raw)
+	}
+}
+func (a *App) savedStory(link string) []byte {
+	var raw []byte
+	if a.scores != nil && a.scores.db != nil {
+		_ = a.scores.db.QueryRow("SELECT payload FROM stories WHERE link=? AND saved >= unixepoch()-604800", link).Scan(&raw)
+	}
+	return raw
+}
+func (a *App) readHTTP(w http.ResponseWriter, r *http.Request) {
+	body, e := a.ReadStory(r.URL.Query().Get("link"))
+	if e != nil {
+		http.Error(w, "unavailable", 503)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(body)
+}
+
+var qqVideo = regexp.MustCompile(`^https://v\.qq\.com/x/page/([a-zA-Z0-9]{11})\.html$`)
+
+func videoURL(link string) string {
+	).MatchString(link)|| link == "https://china.nba.cn/videos" {
 		return link
 	}
 	if m := qqVideo.FindStringSubmatch(link); m != nil {
@@ -149,6 +227,11 @@ func playerScript() string {
  }
  return [v.currentTime,v.duration,v.videoWidth,frames,v.paused]
  })
+ if(window.chrome?.webview){
+ const v=document.querySelector('video')
+ if(location.host==='china.nba.cn'&&v&&v.paused&&!v.ended){v.muted=true;v.play().catch(()=>{})}
+ window.chrome.webview.postMessage('diag:'+document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"')+':'+JSON.stringify(samples)+':'+document.body?.innerText.slice(0,105).replace(/\s/g,' '))
+ }
  console.log("CS-MEDIA "+JSON.stringify(samples))
  },2000)
 })()`

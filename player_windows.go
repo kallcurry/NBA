@@ -25,7 +25,7 @@ func playClip(url string) {
 	test := os.Getenv("COURTSIDE_PLAYBACK_TEST") == "1"
 	view.MessageCallback = func(command string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
 		post := ui.NewProc("PostMessageW")
-		if test && sample.MatchString(command) {
+		if test && (sample.MatchString(command) || len(command) < 600 && len(command) > 5 && command[:5] == "diag:") {
 			str, _ := windows.UTF16PtrFromString(command)
 			ui.NewProc("SetWindowTextW").Call(hwnd, uintptr(unsafe.Pointer(str)))
 		}
