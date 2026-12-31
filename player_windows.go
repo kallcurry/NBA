@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"unsafe"
 
@@ -15,11 +16,36 @@ func playClip(url string) {
 	ui := windows.NewLazySystemDLL("user32.dll")
 	class, _ := windows.UTF16PtrFromString("STATIC")
 	title, _ := windows.UTF16PtrFromString("场边 · 精彩回放")
-	hwnd, _, _ := ui.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)), 0x00CF0000, 0x80000000, 0, 980, 590, 0, 0, 0, 0)
+	hwnd, _, _ := ui.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)), 0x80030000, 0x80000000, 0, 980, 590, 0, 0, 0, 0)
 	if hwnd == 0 {
 		return
 	}
 	view := edge.NewChromium()
+	sample := regexp.MustCompile(`^frames:[0-9]{1,5}:[0-9]{1,5}:[0-9]{1,8}$`)
+	test := os.Getenv("COURTSIDE_PLAYBACK_TEST") == "1"
+	view.MessageCallback = func(command string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
+		post := ui.NewProc("PostMessageW")
+		if test && sample.MatchString(command) {
+			str, _ := windows.UTF16PtrFromString(command)
+			ui.NewProc("SetWindowTextW").Call(hwnd, uintptr(unsafe.Pointer(str)))
+		}
+		switch command {
+		case "close":
+			post.Call(hwnd, 16, 0, 0)
+		case "min":
+			ui.NewProc("ShowWindow").Call(hwnd, 6)
+		case "max":
+			state, _, _ := ui.NewProc("IsZoomed").Call(hwnd)
+			if state == 0 {
+				ui.NewProc("ShowWindow").Call(hwnd, 3)
+			} else {
+				ui.NewProc("ShowWindow").Call(hwnd, 9)
+			}
+		case "move":
+			ui.NewProc("ReleaseCapture").Call()
+			post.Call(hwnd, 0x112, 0xf012, 0)
+		}
+	}
 	cache, e := os.UserCacheDir()
 	if e != nil {
 		return
@@ -53,7 +79,7 @@ func playClip(url string) {
 	}
 	ui.NewProc("ShowWindow").Call(hwnd, 5)
 	view.Resize()
-	view.Init(playerHint)
+	view.Init(playerScript())
 	view.Navigate(url)
 	get, translate, dispatch := ui.NewProc("GetMessageW"), ui.NewProc("TranslateMessage"), ui.NewProc("DispatchMessageW")
 	var msg [8]uintptr

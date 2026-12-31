@@ -109,7 +109,7 @@ func (a *App) serve(assets fs.FS) error {
 			http.Error(w, "invalid host", 403)
 			return
 		}
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; connect-src 'self' ws://127.0.0.1:45327; img-src 'self' https://cdn.nba.com data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; connect-src 'self' ws://127.0.0.1:45327; img-src 'self' https://cdn.nba.com https://tu.duoduocdn.com https://vpic-cover.puui.qpic.cn data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
 		mux.ServeHTTP(w, r)
 	})}
 	fmt.Println("http://" + host)

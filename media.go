@@ -15,6 +15,7 @@ import (
 )
 
 type Story struct {
+	Source                                   string
 	Title, Link, Image, Duration, Kind, Date string
 	PlayDate                                 string
 	Tags                                     []string
@@ -110,7 +111,7 @@ func parseMagazine(page []byte) (Magazine, error) {
 	out.At = time.Now().UTC()
 	return out, nil
 }
-func fetchMagazine() (Magazine, error) {
+func nbaMagazine() (Magazine, error) {
 	req, err := http.NewRequest("GET", "https://www.nba.com/", nil)
 	if err != nil {
 		return Magazine{}, err

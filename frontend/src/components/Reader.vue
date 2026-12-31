@@ -16,7 +16,7 @@ async function show() {
   if (!dialog.value?.open) dialog.value?.showModal()
   dialog.value?.scrollTo(0, 0)
   try {
-    if (item.Link.includes('/watch/video/')) throw Error()
+    if (item.Kind !== '资讯') throw Error()
     const content = await read(item.Link)
     if (token === seq) body.value = content
   } catch {
@@ -41,7 +41,7 @@ function close() {
     <article v-if="reading">
       <header>
         <button @click="close" autofocus><ArrowLeft :size="20" />返回</button
-        ><span>NBA　·　{{ stamp(reading) }}</span>
+        ><span>{{ reading.Source || 'NBA' }}　·　{{ stamp(reading) }}</span>
       </header>
       <img
         v-if="reading.Image"

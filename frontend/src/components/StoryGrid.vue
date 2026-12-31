@@ -25,7 +25,7 @@ defineProps<{ items: Story[] }>()
         <ChevronRight class="out" :size="20" />
       </div>
       <div class="meta">
-        {{ v.Kind }} <time>{{ stamp(v) }}</time>
+        {{ v.Source || v.Kind }} <time>{{ stamp(v) }}</time>
       </div>
       <strong>{{ headline(v) }}</strong>
     </button>

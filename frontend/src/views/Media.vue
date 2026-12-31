@@ -8,6 +8,15 @@ import type { Appearance } from '../topPlayers'
 import TopPlayers from '../components/TopPlayers.vue'
 import StoryGrid from '../components/StoryGrid.vue'
 import RevealScores from '../components/RevealScores.vue'
+const china: Story = {
+  Title: 'NBA 中国视频中心',
+  Source: 'NBA 中国',
+  Link: 'https://china.nba.cn/videos',
+  Kind: '视频',
+  Date: '',
+  Image: '',
+  Duration: '',
+}
 const s = useStore(),
   items = ref<Story[]>([]),
   busy = ref(false),
@@ -16,9 +25,16 @@ const s = useStore(),
 const list = computed(() =>
   filter.value === '推荐' ? items.value : items.value.filter((v) => v.Kind === filter.value),
 )
-const hero = computed(() =>
-  filter.value === '推荐' ? list.value.find((v) => v.Kind === '十佳球') || list.value[0] : list.value[0],
-)
+const hero = computed(() => {
+  if (filter.value === '推荐' || filter.value === '十佳球') {
+    return (
+      list.value.find((v) => v.Kind === '十佳球' && v.Tags?.length && v.PlayDate) ||
+      list.value.find((v) => v.Kind === '十佳球') ||
+      list.value[0]
+    )
+  }
+  return list.value[0]
+})
 const rest = computed(() => list.value.filter((v) => v !== hero.value))
 function select(k: string) {
   filter.value = k
@@ -62,6 +78,9 @@ onUnmounted(() => clearInterval(interval))
         {{ k }}
       </button>
     </div>
+    <button class="pill" v-if="!s.prefs.privacy" @click="openStory(china)">
+      <Play :size="16" /> NBA 中国
+    </button>
     <button title="刷新资讯" aria-label="刷新资讯" :disabled="busy" @click="refresh">
       <RefreshCw :size="19" :class="{ spin: busy }" />
     </button>
@@ -84,9 +103,9 @@ onUnmounted(() => clearInterval(interval))
           @error="($event.target as HTMLImageElement).hidden = true"
         />
         <div class="copy">
-          <div class="tag">{{ hero.Kind }}　 {{ stamp(hero) }}</div>
+          <div class="tag">{{ hero.Source || hero.Kind }}　 {{ stamp(hero) }}</div>
           <strong>{{ headline(hero) }}</strong>
-          <b v-if="hero.Kind === '十佳球' && cover" class="featuredName"
+          <b v-if="hero.Kind === '十佳球' && hero.Tags?.length && cover" class="featuredName"
             >{{ cover.name }} · {{ club(cover.team).name }}</b
           >
           <span

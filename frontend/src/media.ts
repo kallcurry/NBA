@@ -1,6 +1,7 @@
 import { shallowRef } from 'vue'
 import { bj } from './api'
 export interface Story {
+  Source?: string
   PlayDate?: string
   Tags?: string[] | null
   Title: string
@@ -39,8 +40,11 @@ export async function read(link: string) {
   return text
 }
 export async function openStory(v: Story) {
-  if (!/^https:\/\/www\.nba\.com\/(news|watch\/video)\/[a-zA-Z0-9_-]+\/?$/.test(v.Link)) return
-  if (v.Link.includes('/watch/video/') && window.go?.main?.App) {
+  const domestic =
+    v.Link === 'https://china.nba.cn/videos' ||
+    /^https:\/\/v\.qq\.com\/x\/page\/[A-Za-z0-9]{11}\.html$/.test(v.Link)
+  if (!domestic && !/^https:\/\/www\.nba\.com\/(news|watch\/video)\/[a-zA-Z0-9_-]+\/?$/.test(v.Link)) return
+  if ((domestic || v.Link.includes('/watch/video/')) && window.go?.main?.App) {
     try {
       await window.go.main.App.OpenStory(v.Link)
       return

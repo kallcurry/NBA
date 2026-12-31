@@ -36,6 +36,7 @@ jobs:
     needs: package
     timeout-minutes: 6
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Courtside-desktop
@@ -103,3 +104,9 @@ jobs:
           } finally {
             if (!$viewer.HasExited) { Stop-Process -Id $viewer.Id }
           }
+      - name: Measure Tencent main content playback (external availability)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # Keep provider outages distinct from the local installation checks.
+          ./tests/media.ps1

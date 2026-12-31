@@ -3,12 +3,14 @@ package main
 import (
 	"bytes"
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"html"
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"sync"
 )
@@ -70,7 +72,16 @@ func (a *App) readHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(body)
 }
+
+var qqVideo = regexp.MustCompile(`^https://v\.qq\.com/x/page/([a-zA-Z0-9]{11})\.html$`)
+
 func videoURL(link string) string {
+	if link == "https://china.nba.cn/videos" {
+		return link
+	}
+	if m := qqVideo.FindStringSubmatch(link); m != nil {
+		return "https://v.qq.com/txp/iframe/player.html?vid=" + m[1]
+	}
 	if !official.MatchString(link) || !strings.Contains(link, "/watch/video/") {
 		return ""
 	}
@@ -114,9 +125,33 @@ func (a *App) OpenStory(link string) error {
 	return nil
 }
 
+//go:embed player_controls.js
+var controls string
+
+func playerScript() string {
+	if os.Getenv("COURTSIDE_PLAYBACK_TEST") != "1" {
+		return playerHint + ";" + controls
+	}
+	return playerHint + ";" + controls + ";" + `(()=>{
+ if (window!==top) return
+ let started=false
+ setInterval(()=>{
+ const samples=[...document.querySelectorAll('video')].map(v=>{
+ const frames=v.getVideoPlaybackQuality().totalVideoFrames
+ if(window.chrome?.webview && location.hostname==="v.qq.com"){
+ if(!started&&v.paused&&!v.ended){started=true;v.muted=true;v.play().catch(()=>{started=false})}
+ if(!v.paused&&frames>0)window.chrome.webview.postMessage(['frames',Math.round(v.duration),Math.floor(v.currentTime),frames].join(':'))
+ }
+ return [v.currentTime,v.duration,v.videoWidth,frames,v.paused]
+ })
+ console.log("CS-MEDIA "+JSON.stringify(samples))
+ },2000)
+})()`
+}
+
 // Keep official controls and consent accessible. A long load should not strand the user.
 const playerHint = `(()=>{
- if(window.top!==window||location.hostname!=='www.nba.com')return;
+ if(window.top!==window||!['www.nba.com','v.qq.com'].includes(location.hostname))return;
  setTimeout(()=>{
  const ready=()=>Array.from(document.querySelectorAll('video')).some(v=>v.readyState>=1);
  if(ready()||!document.body)return;

@@ -7,13 +7,13 @@
 <p align="center">给 NBA 球迷的桌面记分牌。按北京时间查赛程，同屏追两场，赛后看分差。</p>
 
 <p align="center">
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.9/Courtside-windows-amd64.zip"><strong>下载 Windows 版 · ZIP</strong></a>　｜　
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.9/Courtside-linux-amd64.deb"><strong>下载 Linux 版 · DEB</strong></a>
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.10/Courtside-windows-amd64.zip"><strong>下载 Windows 版 · ZIP</strong></a>　｜　
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.10/Courtside-linux-amd64.deb"><strong>下载 Linux 版 · DEB</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/kallcurry/NBA/releases/tag/v2.0.0-beta.9">2.0 Beta 9 发布说明</a> ·
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.9/SHA256SUMS">校验文件</a> ·
+  <a href="https://github.com/kallcurry/NBA/releases/tag/v2.0.0-beta.10">2.0 Beta 10 发布说明</a> ·
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.10/SHA256SUMS">校验文件</a> ·
   <a href="https://github.com/kallcurry/NBA/issues">反馈问题</a>
 </p>
 
@@ -33,7 +33,7 @@
 - **球队与季后赛**　点队名查看赛季表现、当前阵容与近期比赛。选择位置筛选球员，点卡片查看资料和收藏。季后赛晋级图从两侧连到总决赛，悬停查看晋级路线，附加赛可单独切换。
 - **双场追踪**　按 <kbd>D</kbd> 并排查看两场比赛的比分和节次，点击任一侧的箭头独立切场，或先选「换左场」「换右场」再点队标。中间的双向箭头可互换两场。
 - **近 10 场**　悬停胜负标记查看日期、对手与比分，点击进入对应比赛。按 Esc 返回原来的球队位置。
-- **场边资讯**　浏览 NBA 最新消息、集锦、高光与十佳球。单场详情也能查看官方发布的本场视频。文章在应用内阅读，已读内容和资讯列表保存在本机，离线可回看最近七天的缓存。视频由场边独立播放窗口加载 NBA 官方播放器，受网络、地区、账号和系统解码支持限制。
+- **场边资讯**　浏览 NBA 最新消息、集锦、高光与十佳球。单场详情也能查看官方发布的本场视频。文章在应用内阅读，已读内容和资讯列表保存在本机，离线可回看最近七天的缓存。腾讯体育的集锦与球员高光、直播吧收录的腾讯十佳球和 NBA 官方视频都在场边的无边框窗口播放。点「NBA 中国」可浏览官方视频中心。移动鼠标显示右上角控件，拖动点阵移窗。播放受平台广告、网络、地区、账号和系统解码支持限制。
 - **十佳球相关球员**　将 NBA 视频标签与比赛日实际出场名单核对。点击球员查看当场个人统计。仅显示能对应到出场记录的球员，排列顺序不代表十佳球名次。
 - **本场球员**　比赛开始后，进入详情可切换两队，查看出场时间、得分与其他技术统计。点击球员展开投篮、三分和罚球。未登场和未激活球员分开标明。
 - **赛后复盘**　进入比赛即可查看比分走势。悬停查看得分回合，切换全场、当前节和末两分钟，点击分节得分、球队对比或球员数据可在同一页快速定位。打算晚点看回放时，可提前在「我的」开启防剧透，隐藏比分。点击「显示比分」即可关闭防剧透。
