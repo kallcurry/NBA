@@ -1,5 +1,5 @@
 # The hosted Windows Server image omits the OS media stack.
-if (Get-Command Get-WindowsFeature -ErrorAction SilentlyContinue) {
+if ($env:GITHUB_ACTIONS -eq "true" -and $env:RUNNER_ENVIRONMENT -eq "github-hosted" -and (Get-Command Get-WindowsFeature -ErrorAction SilentlyContinue)) {
   if (!(Get-WindowsFeature Server-Media-Foundation).Installed) {
     $media=Install-WindowsFeature Server-Media-Foundation
     Write-Host "Media Foundation status $($media.ExitCode) restart $($media.RestartNeeded)"
