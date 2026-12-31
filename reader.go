@@ -180,7 +180,7 @@ func playerScript() string {
  })
  if(window.chrome?.webview && !document.documentElement.hasAttribute('data-court-playing')){
  const v=document.querySelector('video')
- window.chrome.webview.postMessage('diag:'+JSON.stringify(samples)+':'+String(v?.muted)+':'+String(v?.error?.code)+':'+JSON.stringify([document.visibilityState,document.querySelector('[aria-label="play" i]')?.className,document.querySelector('video')?.parentElement?.className,(document.body?.innerText||'').match(/(?:unavailable|not available|blocked|error|sorry|privacy choices|invalid|network|unfortunately|permission|unable|restricted|location)/ig)?.slice(0,5)]))
+ window.chrome.webview.postMessage('diag:'+JSON.stringify(samples)+':'+String(v?.muted)+':'+String(v?.error?.code)+':'+JSON.stringify([document.visibilityState,document.querySelector('[aria-label="play" i]')?.className,document.querySelector('video')?.parentElement?.className,[...document.querySelectorAll('[aria-label="play" i]')].slice(0,4).map(el=>[el.tagName,el.offsetWidth,el.parentElement.className?.slice?.(0,40)]),document.querySelector('video')?.outerHTML.slice(0,40)]))
  }
  console.log("CS-MEDIA "+JSON.stringify(samples))
  },2000)

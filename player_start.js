@@ -45,6 +45,13 @@
     },true)
     window.open=()=>null
     let tapped=false
+    const nativePlay=()=>{
+      const button=[...document.querySelectorAll('button,[role=button]')].find(el=>/^play( video)?$/i.test(el.getAttribute('aria-label')||el.title||'')&&el.getBoundingClientRect().width)
+      if(!button)return false
+      button.focus({preventScroll:true})
+      button.click()
+      return true
+    }
     document.addEventListener('keydown',e=>{
       const v=document.querySelector('video')
       if(!active||!v||e.target.closest?.('button,input')||e.ctrlKey||e.altKey||e.metaKey)return
@@ -62,8 +69,8 @@
       if(global&&!active){
         const reject=[...document.querySelectorAll('button')].find(b=>/^(Reject Advertising Cookies|Reject All|Reject All Cookies|Decline All)$/i.test(b.textContent.trim()))
         if(reject&&reject.getBoundingClientRect().width)reject.click()
-        const play=document.querySelector('button[aria-label="play" i],button[aria-label="play video" i],.vjs-big-play-button')
-        if(play && !tapped && v?.paused && ticks>28){tapped=true;v.muted=true;play.click()}
+        if(!tapped && ticks>12 && (!v||v.paused)){if(v)v.muted=true;tapped=nativePlay()}
+        if(ticks===40 && v && !v.currentSrc && v.paused)nativePlay()
       }
       if(!v||!surface)return
       if(!tried && v.paused && (v.readyState>=2 || global&&v.currentSrc)){
