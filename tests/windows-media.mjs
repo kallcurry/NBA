@@ -22,13 +22,18 @@ async function inspect(id, duration, port) {
     let page;
     for (let i = 0; i < 35 && !page; i++) {
       await delay(1000);
-      const pages = await fetch("http://127.0.0.1:" + port + "/json/list")
+      const pages = await fetch("http://127.0.0.1:" + port + "/json")
         .then((r) => r.json())
         .catch(() => []);
-      page = pages.find(
-        (p) =>
-          p.type === "page" &&
-          p.url.startsWith("https://v.qq.com/txp/iframe/player.html?vid=" + id),
+      if (i === 12)
+        console.log(
+          id,
+          "targets",
+          pages.map((p) => [p.type, p.url.split("?")[0].slice(0, 80)]),
+          child.exitCode,
+        );
+      page = pages.find((p) =>
+        p.url.startsWith("https://v.qq.com/txp/iframe/player.html?vid=" + id),
       );
     }
     if (!page) throw Error("No Tencent WebView");
