@@ -134,12 +134,17 @@ func playerScript() string {
 	}
 	return playerHint + ";" + controls + ";" + `(()=>{
  if (window!==top) return
- let started=false
+ let started=false,clicked=false
  setInterval(()=>{
+ if(window.chrome?.webview && location.hostname==="v.qq.com" && !clicked){
+ const play=document.querySelector('.txp_btn_play.play_btn_play')
+ if(play){clicked=true;play.click()}
+ window.chrome.webview.postMessage('frames:0:0:'+(clicked?1:0))
+ }
  const samples=[...document.querySelectorAll('video')].map(v=>{
  const frames=v.getVideoPlaybackQuality().totalVideoFrames
  if(window.chrome?.webview && location.hostname==="v.qq.com"){
- if(!started&&v.paused&&!v.ended){started=true;v.muted=true;v.play().catch(()=>{started=false})}
+ if(clicked&&!started&&v.paused&&!v.ended){started=true;v.muted=true;v.play().catch(()=>{started=false})}
  if(!v.paused&&frames>0)window.chrome.webview.postMessage(['frames',Math.round(v.duration),Math.floor(v.currentTime),frames].join(':'))
  }
  return [v.currentTime,v.duration,v.videoWidth,frames,v.paused]
