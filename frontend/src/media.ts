@@ -2,6 +2,7 @@ import { shallowRef } from 'vue'
 import { bj } from './api'
 export interface Story {
   Source?: string
+  Alternative?: string
   PlayDate?: string
   Tags?: string[] | null
   Title: string

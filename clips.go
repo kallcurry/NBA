@@ -116,25 +116,15 @@ func (s *sources) dailyClips(day string) []Story {
 // A slow or unavailable provider must not block the other feeds.
 func fetchMagazine() (Magazine, error) {
 	now := time.Now().In(beijing)
-	s := sources{get: publicData}
-	ch := make(chan []Story, 5)
+	ch := make(chan []Story, 2)
 	go func() { v, _ := nbaMagazine(); ch <- v.Items }()
-	go func() {
-		list := s.dailyClips(now.Format(time.DateOnly))
-		if len(list) == 0 {
-			list = s.dailyClips(now.AddDate(0, 0, -1).Format(time.DateOnly))
-		}
-		ch <- list
-	}()
-	for i := 0; i < 3; i++ {
-		go func(day string) { ch <- s.topClips(day) }(now.AddDate(0, 0, -i).Format(time.DateOnly))
-	}
-	timer := time.NewTimer(9 * time.Second)
+	go func() { ch <- chinaCards() }()
+	timer := time.NewTimer(12 * time.Second)
 	defer timer.Stop()
 	seen := map[string]bool{}
 	v := Magazine{At: now.UTC()}
 collect:
-	for i := 0; i < 5; i++ {
+	for i := 0; i < 2; i++ {
 		select {
 		case list := <-ch:
 			for _, item := range list {
@@ -151,5 +141,6 @@ collect:
 		return Magazine{}, unavailable
 	}
 	sort.SliceStable(v.Items, func(i, j int) bool { return v.Items[i].Date > v.Items[j].Date })
+	v.Items = mergeOfficial(v.Items)
 	return v, nil
 }

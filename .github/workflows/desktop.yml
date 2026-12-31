@@ -21,6 +21,6 @@ jobs:
           Set-Content frontend/dist/index.html 'test'
           go build -tags desktop,production -ldflags="-H windowsgui" -o app/Courtside.exe .
           if ($LASTEXITCODE) {exit 1}
-          Wait-Process -Id (Get-Content task) -ErrorAction SilentlyContinue
+          Get-Process -Id (Get-Content task) -ErrorAction SilentlyContinue | Wait-Process -Timeout 220 -ErrorAction SilentlyContinue
           Get-WindowsFeature Server-Media-Foundation
           ./tests/probe.ps1

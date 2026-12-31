@@ -19,12 +19,13 @@ const list = computed(() =>
 const hero = computed(() => {
   if (filter.value === '推荐' || filter.value === '十佳球') {
     return (
+      list.value.find(v=>v.Kind==='十佳球' && v.Source==='NBA 中国') ||
       list.value.find((v) => v.Kind === '十佳球' && v.Tags?.length && v.PlayDate) ||
       list.value.find((v) => v.Kind === '十佳球') ||
       list.value[0]
     )
   }
-  return list.value[0]
+  return list.value.find(v=>v.Source==='NBA 中国') || list.value[0]
 })
 const rest = computed(() => list.value.filter((v) => v !== hero.value))
 function select(k: string) {

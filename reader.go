@@ -11,8 +11,10 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 func parseStory(page []byte, link string) (string, error) {
@@ -101,7 +103,19 @@ func stopVideo() {
 		player.stop()
 	}
 }
-func (a *App) OpenStory(link string) error {
+func (a *App) OpenStory(link string) error { return a.OpenClip(Story{Link: link}) }
+func (a *App) OpenClip(v Story) error {
+	link := v.Link
+	if qqVideo.MatchString(link) {
+		link = ""
+		for _, candidate := range chinaCards() {
+			if sameEdition(candidate, v) {
+				link = candidate.Link
+				break
+			}
+		}
+	}
+
 	if videoURL(link) == "" {
 		return errors.New("invalid video")
 	}
@@ -116,6 +130,18 @@ func (a *App) OpenStory(link string) error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cmd := exec.CommandContext(ctx, exe, "-clip", link)
+	env := os.Environ()
+	if t, err := time.Parse("04:05", v.Duration); err == nil {
+		env = append(env, "COURTSIDE_SECONDS="+strconv.Itoa(t.Minute()*60+t.Second()))
+	}
+	if alt := v.Alternative; cnArticle.MatchString(link) && official.MatchString(alt) && videoURL(alt) != "" {
+		env = append(env, "COURTSIDE_ALTERNATIVE="+videoURL(alt))
+	}
+	cmd.Env = env
+	if os.Getenv("COURTSIDE_PLAYBACK_TEST") == "1" {
+		cmd.Stdout = os.Stdout
+		cmd.Stderr = os.Stderr
+	}
 	if e = cmd.Start(); e != nil {
 		cancel()
 		return e
@@ -128,60 +154,42 @@ func (a *App) OpenStory(link string) error {
 //go:embed player_controls.js
 var controls string
 
+//go:embed player_start.js
+var startScript string
+
 func playerScript() string {
+	alt := os.Getenv("COURTSIDE_ALTERNATIVE")
+	if !official.MatchString(strings.Replace(alt, "/watch/embed/", "/watch/video/", 1)) || !strings.Contains(alt, "/watch/embed/") {
+		alt = ""
+	}
+	target, _ := json.Marshal(alt)
+	seconds, _ := strconv.Atoi(os.Getenv("COURTSIDE_SECONDS"))
+	script := strings.NewReplacer("__ALTERNATIVE__", string(target), "__DURATION__", strconv.Itoa(seconds)).Replace(startScript) + ";" + controls
 	if indexing {
 		return indexScript
 	}
 	if os.Getenv("COURTSIDE_PLAYBACK_TEST") != "1" {
-		return playerHint + ";" + controls
+		return script
 	}
-	return playerHint + ";" + controls + ";" + `(()=>{
+	return script + ";" + `(()=>{
  if (window!==top) return
- let started=false,clicked=false
+ let clicked=false
  setInterval(()=>{
- if(window.chrome?.webview && location.hostname==="v.qq.com" && !clicked){
- const play=document.querySelector('.txp_btn_play.play_btn_play')
- if(play){clicked=true;play.click()}
- window.chrome.webview.postMessage('frames:0:0:'+(clicked?1:0))
- }
  const samples=[...document.querySelectorAll('video')].map(v=>{
  const frames=v.getVideoPlaybackQuality().totalVideoFrames
- if(window.chrome?.webview && location.hostname==="v.qq.com"){
- if(clicked&&!started&&v.paused&&!v.ended){started=true;v.muted=true;v.play().catch(()=>{started=false})}
- if(!v.paused&&frames>0)window.chrome.webview.postMessage(['frames',Math.round(v.duration),Math.floor(v.currentTime),frames].join(':'))
- }
- return [v.currentTime,v.duration,v.videoWidth,frames,v.paused]
+ if(window.chrome?.webview&&!v.paused&&frames>0&&document.documentElement.hasAttribute('data-court-playing'))window.chrome.webview.postMessage(['frames',Math.round(v.duration),Math.floor(v.currentTime),frames].join(':'))
+ return [v.currentTime,v.duration,v.videoWidth,frames,v.paused,v.readyState,v.error?.code,v.networkState]
  })
- if(window.chrome?.webview){
+ if(window.chrome?.webview && !document.documentElement.hasAttribute('data-court-playing')){
  const v=document.querySelector('video')
- if(location.host==='www.nba.com'&&!clicked){
+ if(location.host==='www.nba.com'){
+ const reject=[...document.querySelectorAll("button")].find(b=>/^(Reject All|Reject All Cookies|Decline All)$/i.test(b.textContent.trim()));if(reject)reject.click()
  const b=document.querySelector('.vjs-big-play-button,.jw-icon-display,[aria-label="Play Video"],[aria-label="Play"]')
- if(b){clicked=true;b.click()}
+ if(b&&!clicked){clicked=true;b.click()}
  }
- if(location.host!=='v.qq.com'&&v&&v.paused&&!v.ended){v.muted=true;v.play().catch(()=>{})}
- window.chrome.webview.postMessage('diag:'+(v?.error?.code||'ok')+':'+document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"')+':'+JSON.stringify(samples)+':'+document.body?.innerText.slice(0,105).replace(/\s/g,' '))
+ window.chrome.webview.postMessage('diag:'+JSON.stringify(samples)+':'+[...document.querySelectorAll('button')].slice(-12).map(b=>b.getAttribute('aria-label')||b.textContent.slice(0,20)).join(','))
  }
  console.log("CS-MEDIA "+JSON.stringify(samples))
  },2000)
 })()`
 }
-
-// Keep official controls and consent accessible. A long load should not strand the user.
-const playerHint = `(()=>{
- if(window.top!==window||!['www.nba.com','v.qq.com'].includes(location.hostname))return;
- setTimeout(()=>{
- const ready=()=>Array.from(document.querySelectorAll('video')).some(v=>v.readyState>=1);
- if(ready()||!document.body)return;
- const n=document.createElement('div');
- n.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);border-radius:20px;padding:14px 20px;background:#102037;color:white;font:16px system-ui;z-index:2147483646;display:flex;align-items:center;gap:14px;white-space:nowrap';
- n.textContent='视频加载较慢，请检查网络或播放权限';
- for(const label of ['重试','关闭提示']){
- const b=document.createElement('button');b.textContent=label;
- b.style.cssText='border:0;border-radius:16px;padding:7px 14px;cursor:pointer;background:#cae7ff;color:#102037';
- b.onclick=()=>label==='重试'?location.reload():n.remove();
- n.appendChild(b);
- }
- document.body.appendChild(n);
- const timer=setInterval(()=>{if(ready()||!n.isConnected){n.remove();clearInterval(timer)}},1000);
- },18000)
-})()`

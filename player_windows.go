@@ -27,7 +27,7 @@ func playClip(url string) {
 		post := ui.NewProc("PostMessageW")
 		if indexing && len(command) > 8 && command[:8] == "catalog:" {
 			if len(command) < 262144 {
-				_, _ = os.Stdout.WriteString(command[8:])
+				_, _ = os.Stdout.WriteString(command)
 			}
 			post.Call(hwnd, 16, 0, 0)
 			return

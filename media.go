@@ -15,6 +15,7 @@ import (
 )
 
 type Story struct {
+	Alternative                              string
 	Source                                   string
 	Title, Link, Image, Duration, Kind, Date string
 	PlayDate                                 string
@@ -142,7 +143,7 @@ func (a *App) Magazine() (Magazine, error) {
 	defer newsCache.Unlock()
 	last := newsCache.last
 	if len(last.Items) == 0 {
-		_ = json.Unmarshal(a.savedStory("index"), &last)
+		_ = json.Unmarshal(a.savedStory("index-official"), &last)
 	}
 	if time.Since(last.At) < 110*time.Second {
 		return last, nil
@@ -156,7 +157,7 @@ func (a *App) Magazine() (Magazine, error) {
 		return last, nil
 	}
 	if raw, e := json.Marshal(next); e == nil {
-		a.cacheStory("index", raw)
+		a.cacheStory("index-official", raw)
 	}
 	newsCache.last = next
 	return next, nil

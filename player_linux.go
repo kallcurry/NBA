@@ -40,7 +40,7 @@ static void control(WebKitUserContentManager *manager,WebKitJavascriptResult *re
  GtkWindow *w=GTK_WINDOW(data);
  gchar *cmd=jsc_value_to_string(webkit_javascript_result_get_js_value(result));
  if(catalog && g_str_has_prefix(cmd,"catalog:")){
-  if(strlen(cmd)<262144){fputs(cmd+8,stdout);fflush(stdout);}
+  if(strlen(cmd)<262144){fputs(cmd,stdout);fflush(stdout);}
   gtk_main_quit();
  }else if(!g_strcmp0(cmd,"close")) gtk_window_close(w);
  else if(!g_strcmp0(cmd,"min")) gtk_window_iconify(w);
@@ -65,7 +65,8 @@ static void playClip(char *url,char *hint,int scan){
  gtk_window_set_position(GTK_WINDOW(win),GTK_WIN_POS_CENTER);
  gtk_window_set_decorated(GTK_WINDOW(win),FALSE);
  GtkWidget *view=webkit_web_view_new();
- if(g_strcmp0(g_getenv("COURTSIDE_PLAYBACK_TEST"),"1")==0)
+ if(!catalog)webkit_settings_set_media_playback_requires_user_gesture(webkit_web_view_get_settings(WEBKIT_WEB_VIEW(view)),FALSE);
+ if(!catalog && g_strcmp0(g_getenv("COURTSIDE_PLAYBACK_TEST"),"1")==0)
  webkit_settings_set_enable_write_console_messages_to_stdout(webkit_web_view_get_settings(WEBKIT_WEB_VIEW(view)),TRUE);
  WebKitUserContentManager *mgr=webkit_web_view_get_user_content_manager(WEBKIT_WEB_VIEW(view));
  g_signal_connect(mgr,"script-message-received::courtside",G_CALLBACK(control),win);

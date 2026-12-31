@@ -36,21 +36,6 @@
       else button.onclick = () => send(cmd);
       root.querySelector("div").appendChild(button);
     }
-    if (location.hostname === "china.nba.cn") {
-      document.addEventListener(
-        "playing",
-        (e) => {
-          if (e.target instanceof HTMLVideoElement)
-            e.target.scrollIntoView({ block: "center" });
-        },
-        true,
-      );
-      const back = document.createElement("button");
-      back.title = "视频中心";
-      back.textContent = "←";
-      back.onclick = () => location.assign("/videos");
-      root.querySelector("div").prepend(back);
-    }
     document.documentElement.appendChild(host);
     let timer;
     const reveal = () => {
