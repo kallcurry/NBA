@@ -43,6 +43,7 @@
       if(e.target.closest?.('a[href]')){e.preventDefault();e.stopImmediatePropagation()}
     },true)
     window.open=()=>null
+    let tapped=false
     const timer=setInterval(()=>{
       if(done){clearInterval(timer);return}
       const v=document.querySelector(cn?'.article-live-wrap video':'video')
@@ -51,6 +52,12 @@
       const ad=document.querySelector('.vjs-ad-playing,.jw-flag-ads,.prism-advertisement.active') || /广告剩余|广告倒计时/.test(surface?.textContent||'')
       if(ad){fail(true);return}
       if(!cn&&!global || denied || v?.error || (!active&&++ticks>80)){fail();return}
+      if(global&&!active){
+        const reject=[...document.querySelectorAll('button')].find(b=>/^(Reject Advertising Cookies|Reject All|Reject All Cookies|Decline All)$/i.test(b.textContent.trim()))
+        if(reject&&reject.getBoundingClientRect().width)reject.click()
+        const play=document.querySelector('button[aria-label="play" i],button[aria-label="play video" i],.vjs-big-play-button')
+        if(play&&!tapped&&v?.paused){tapped=true;v.muted=true;play.click()}
+      }
       if(!v||!surface)return
       if(!tried && v.paused && (v.readyState>=2 || global&&v.currentSrc)){
         tried=true

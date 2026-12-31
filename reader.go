@@ -173,7 +173,6 @@ func playerScript() string {
 	}
 	return script + ";" + `(()=>{
  if (window!==top) return
- let clicked=false
  setInterval(()=>{
  const samples=[...document.querySelectorAll('video')].map(v=>{
  const frames=v.getVideoPlaybackQuality().totalVideoFrames
@@ -182,12 +181,7 @@ func playerScript() string {
  })
  if(window.chrome?.webview && !document.documentElement.hasAttribute('data-court-playing')){
  const v=document.querySelector('video')
- if(location.host==='www.nba.com'){
- const reject=[...document.querySelectorAll("button")].find(b=>/^(Reject All|Reject All Cookies|Decline All)$/i.test(b.textContent.trim()));if(reject)reject.click()
- const b=document.querySelector('.vjs-big-play-button,.jw-icon-display,[aria-label="Play Video"],[aria-label="Play"]')
- if(b&&!clicked){clicked=true;b.click()}
- }
- window.chrome.webview.postMessage('diag:'+JSON.stringify(samples)+':'+[...document.querySelectorAll('button')].slice(-12).map(b=>b.getAttribute('aria-label')||b.textContent.slice(0,20)).join(','))
+ window.chrome.webview.postMessage('diag:'+JSON.stringify(samples)+':'+String(v?.muted)+':'+String(v?.error?.code))
  }
  console.log("CS-MEDIA "+JSON.stringify(samples))
  },2000)
