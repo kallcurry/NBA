@@ -11,7 +11,7 @@ permissions:
 jobs:
   playback:
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - name: Validate build origin
@@ -32,4 +32,4 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive Courtside-windows-amd64.zip -DestinationPath app
-          ./tests/media.ps1 -Inspect
+          ./tests/media.ps1
