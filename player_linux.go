@@ -5,14 +5,44 @@ package main
 /*
 #cgo pkg-config: gtk+-3.0 webkit2gtk-4.1
 #include <stdlib.h>
+#include <math.h>
+#cgo LDFLAGS: -lm
 #include <gtk/gtk.h>
 #include <webkit2/webkit2.h>
+// Apply the shape to both the top-level surface and its input region.
+static void shape(GtkWidget *widget,GtkAllocation *a,gpointer data){
+ GdkWindow *w=gtk_widget_get_window(widget);
+ if(!w)return;
+ if(gdk_window_get_state(w)&(GDK_WINDOW_STATE_FULLSCREEN|GDK_WINDOW_STATE_MAXIMIZED)){
+  gdk_window_shape_combine_region(w,NULL,0,0);
+  gdk_window_input_shape_combine_region(w,NULL,0,0);
+  return;
+ }
+ int r=MIN(18,MIN(a->width,a->height)/2);
+ cairo_rectangle_int_t body={0,r,a->width,a->height-2*r};
+ cairo_region_t *mask=cairo_region_create_rectangle(&body);
+ for(int y=0;y<r;y++){
+  double d=r-y-.5;
+  int x=(int)(r-sqrt(r*r-d*d)+.5);
+  cairo_rectangle_int_t row={x,y,a->width-2*x,1};
+  cairo_region_union_rectangle(mask,&row);
+  row.y=a->height-1-y;
+  cairo_region_union_rectangle(mask,&row);
+ }
+ gdk_window_shape_combine_region(w,mask,0,0);
+ gdk_window_input_shape_combine_region(w,mask,0,0);
+ cairo_region_destroy(mask);
+}
 static gboolean fullscreen(GtkWidget *view,gpointer win){gtk_window_fullscreen(GTK_WINDOW(win));return TRUE;}
 static gboolean restore(GtkWidget *view,gpointer win){gtk_window_unfullscreen(GTK_WINDOW(win));return TRUE;}
+static int catalog;
 static void control(WebKitUserContentManager *manager,WebKitJavascriptResult *result,gpointer data){
  GtkWindow *w=GTK_WINDOW(data);
  gchar *cmd=jsc_value_to_string(webkit_javascript_result_get_js_value(result));
- if(!g_strcmp0(cmd,"close")) gtk_window_close(w);
+ if(catalog && g_str_has_prefix(cmd,"catalog:")){
+  if(strlen(cmd)<262144){fputs(cmd+8,stdout);fflush(stdout);}
+  gtk_main_quit();
+ }else if(!g_strcmp0(cmd,"close")) gtk_window_close(w);
  else if(!g_strcmp0(cmd,"min")) gtk_window_iconify(w);
  else if(!g_strcmp0(cmd,"max")){
   if(gtk_window_is_maximized(w))gtk_window_unmaximize(w);else gtk_window_maximize(w);
@@ -24,7 +54,8 @@ static void control(WebKitUserContentManager *manager,WebKitJavascriptResult *re
  }
  g_free(cmd);
 }
-static void playClip(char *url,char *hint){
+static void playClip(char *url,char *hint,int scan){
+ catalog=scan;
  gtk_init(NULL,NULL);
  const gchar *langs[]={"zh-CN","en-US",NULL};
  webkit_web_context_set_preferred_languages(webkit_web_context_get_default(),langs);
@@ -48,7 +79,11 @@ static void playClip(char *url,char *hint){
  g_signal_connect(win,"destroy",G_CALLBACK(gtk_main_quit),NULL);
  g_signal_connect(view,"enter-fullscreen",G_CALLBACK(fullscreen),win);
  g_signal_connect(view,"leave-fullscreen",G_CALLBACK(restore),win);
- gtk_widget_show_all(win);
+ g_signal_connect(win,"size-allocate",G_CALLBACK(shape),NULL);
+ if(catalog)gtk_widget_realize(win);else gtk_widget_show_all(win);
+ GtkAllocation alloc;
+ gtk_widget_get_allocation(win,&alloc);
+ shape(win,&alloc,NULL);
  webkit_web_view_load_uri(WEBKIT_WEB_VIEW(view),url);
  gtk_main();
 }
@@ -65,5 +100,9 @@ func playClip(url string) {
 	defer C.free(unsafe.Pointer(v))
 	hint := C.CString(playerScript())
 	defer C.free(unsafe.Pointer(hint))
-	C.playClip(v, hint)
+	scan := C.int(0)
+	if indexing {
+		scan = 1
+	}
+	C.playClip(v, hint, scan)
 }

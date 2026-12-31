@@ -76,7 +76,7 @@ func (a *App) readHTTP(w http.ResponseWriter, r *http.Request) {
 var qqVideo = regexp.MustCompile(`^https://v\.qq\.com/x/page/([a-zA-Z0-9]{11})\.html$`)
 
 func videoURL(link string) string {
-	if regexp.MustCompile(`^https://china[.]nba[.]cn/article/[0-9]{16}$`).MatchString(link) || link == "https://china.nba.cn/videos" {
+	if cnArticle.MatchString(link) || link == cnCenter || link == channels["qq"] {
 		return link
 	}
 	if m := qqVideo.FindStringSubmatch(link); m != nil {
@@ -129,6 +129,9 @@ func (a *App) OpenStory(link string) error {
 var controls string
 
 func playerScript() string {
+	if indexing {
+		return indexScript
+	}
 	if os.Getenv("COURTSIDE_PLAYBACK_TEST") != "1" {
 		return playerHint + ";" + controls
 	}
@@ -151,8 +154,12 @@ func playerScript() string {
  })
  if(window.chrome?.webview){
  const v=document.querySelector('video')
- if(location.host==='china.nba.cn'&&v&&v.paused&&!v.ended){v.muted=true;v.play().catch(()=>{})}
- window.chrome.webview.postMessage('diag:'+document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"')+':'+JSON.stringify(samples)+':'+document.body?.innerText.slice(0,105).replace(/\s/g,' '))
+ if(location.host==='www.nba.com'&&!clicked){
+ const b=document.querySelector('.vjs-big-play-button,.jw-icon-display,[aria-label="Play Video"],[aria-label="Play"]')
+ if(b){clicked=true;b.click()}
+ }
+ if(location.host!=='v.qq.com'&&v&&v.paused&&!v.ended){v.muted=true;v.play().catch(()=>{})}
+ window.chrome.webview.postMessage('diag:'+(v?.error?.code||'ok')+':'+document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"')+':'+JSON.stringify(samples)+':'+document.body?.innerText.slice(0,105).replace(/\s/g,' '))
  }
  console.log("CS-MEDIA "+JSON.stringify(samples))
  },2000)

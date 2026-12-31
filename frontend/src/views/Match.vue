@@ -208,8 +208,8 @@ onUnmounted(() => shell?.removeEventListener('scroll', updateNav))
         <h2>观赛渠道</h2>
         <button @click="dialog?.close()">关闭</button>
       </div>
-      <button class="pill" @click="open('nba')">NBA 官方 ↗</button
-      ><button class="pill" @click="open('qq')">腾讯体育 ↗</button>
+      <button class="pill" @click="open('nba')">NBA 中国</button
+      ><button class="pill" @click="open('qq')">腾讯体育</button>
     </dialog></template
   >
   <div class="loading" v-else>

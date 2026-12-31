@@ -44,6 +44,7 @@ interface Native {
   LiveURL(): Promise<string>
   Magazine(): Promise<import('./media').Magazine>
   ReadStory(link: string): Promise<string>
+  OpenClip?(story: import('./media').Story): Promise<void>
   OpenStory(link: string): Promise<void>
   Recap(slug: string): Promise<import('./recap').Recap>
   Profile(id: number): Promise<import('./season').Standing>
@@ -95,9 +96,5 @@ export async function fetchBoard(day: string): Promise<Board> {
 }
 export function openChannel(id: 'nba' | 'qq') {
   if (window.go?.main?.App) return window.go.main.App.OpenChannel(id)
-  window.open(
-    id === 'nba' ? 'https://www.nba.com/watch/' : 'https://sports.qq.com/nba/',
-    '_blank',
-    'noopener',
-  )
+  throw new Error('请在场边桌面版中打开观赛渠道')
 }

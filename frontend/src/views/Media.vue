@@ -8,15 +8,6 @@ import type { Appearance } from '../topPlayers'
 import TopPlayers from '../components/TopPlayers.vue'
 import StoryGrid from '../components/StoryGrid.vue'
 import RevealScores from '../components/RevealScores.vue'
-const china: Story = {
-  Title: 'NBA 中国视频中心',
-  Source: 'NBA 中国',
-  Link: 'https://china.nba.cn/videos',
-  Kind: '视频',
-  Date: '',
-  Image: '',
-  Duration: '',
-}
 const s = useStore(),
   items = ref<Story[]>([]),
   busy = ref(false),
@@ -78,9 +69,6 @@ onUnmounted(() => clearInterval(interval))
         {{ k }}
       </button>
     </div>
-    <button class="pill" v-if="!s.prefs.privacy" @click="openStory(china)">
-      <Play :size="16" /> NBA 中国
-    </button>
     <button title="刷新资讯" aria-label="刷新资讯" :disabled="busy" @click="refresh">
       <RefreshCw :size="19" :class="{ spin: busy }" />
     </button>

@@ -1,6 +1,6 @@
 $env:COURTSIDE_PLAYBACK_TEST='1'
 $ps=@{}
-foreach($clip in @('https://v.qq.com/x/page/n41032zqc7p.html','https://china.nba.cn/article/2612311318217401','https://china.nba.cn/article/2612301637378901','https://china.nba.cn/article/2612311312259901')){
+foreach($clip in @('https://www.nba.com/watch/video/game-recap-hawks-112-bulls-111-dec-29','https://www.nba.com/watch/video/top-10-plays-december-29-2026','https://www.nba.com/watch/video/highlights-from-aj-dybantsa-25-point-game-2')){
  $ps[$clip]=Start-Process .\app\Courtside.exe -ArgumentList '-clip',$clip -PassThru
  Start-Sleep 1
 }

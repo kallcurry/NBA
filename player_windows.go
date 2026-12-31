@@ -25,6 +25,13 @@ func playClip(url string) {
 	test := os.Getenv("COURTSIDE_PLAYBACK_TEST") == "1"
 	view.MessageCallback = func(command string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
 		post := ui.NewProc("PostMessageW")
+		if indexing && len(command) > 8 && command[:8] == "catalog:" {
+			if len(command) < 262144 {
+				_, _ = os.Stdout.WriteString(command[8:])
+			}
+			post.Call(hwnd, 16, 0, 0)
+			return
+		}
 		if test && (sample.MatchString(command) || len(command) < 600 && len(command) > 5 && command[:5] == "diag:") {
 			str, _ := windows.UTF16PtrFromString(command)
 			ui.NewProc("SetWindowTextW").Call(hwnd, uintptr(unsafe.Pointer(str)))
@@ -55,6 +62,19 @@ func playClip(url string) {
 	if !view.Embed(hwnd) {
 		return
 	}
+	gdi := windows.NewLazySystemDLL("gdi32.dll")
+	round := func(width, height uintptr, maximized bool) {
+		var region uintptr
+		if !maximized {
+			dpi, _, _ := ui.NewProc("GetDpiForWindow").Call(hwnd)
+			diameter := 36 * dpi / 96
+			region, _, _ = gdi.NewProc("CreateRoundRectRgn").Call(0, 0, width+1, height+1, diameter, diameter)
+		}
+		ok, _, _ := ui.NewProc("SetWindowRgn").Call(hwnd, region, 1)
+		if ok == 0 && region != 0 {
+			gdi.NewProc("DeleteObject").Call(region)
+		}
+	}
 	var original uintptr
 	call := ui.NewProc("CallWindowProcW")
 	proc := windows.NewCallback(func(w uintptr, msg uint32, a, b uintptr) uintptr {
@@ -68,6 +88,7 @@ func playClip(url string) {
 		case 5:
 			if a != 1 {
 				view.Resize()
+				round(b&65535, b>>16, a == 2)
 			}
 		}
 		r, _, _ := call.Call(original, w, uintptr(msg), a, b)
@@ -77,8 +98,11 @@ func playClip(url string) {
 	if original == 0 {
 		return
 	}
-	ui.NewProc("ShowWindow").Call(hwnd, 5)
+	if !indexing {
+		ui.NewProc("ShowWindow").Call(hwnd, 5)
+	}
 	view.Resize()
+	round(980, 590, false)
 	view.Init(playerScript())
 	view.Navigate(url)
 	get, translate, dispatch := ui.NewProc("GetMessageW"), ui.NewProc("TranslateMessage"), ui.NewProc("DispatchMessageW")

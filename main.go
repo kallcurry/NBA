@@ -21,7 +21,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/linux"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+
 	_ "modernc.org/sqlite"
 )
 
@@ -45,15 +45,14 @@ func (a *App) Board(date string) (Board, error) {
 	return a.scores.board(day), nil
 }
 
-var channels = map[string]string{"nba": "https://www.nba.com/watch/", "qq": "https://sports.qq.com/nba/"}
+var channels = map[string]string{"nba": "https://china.nba.cn/videos", "qq": "https://sports.qq.com/nba/"}
 
 func (a *App) OpenChannel(id string) error {
 	target, ok := channels[id]
 	if !ok {
 		return errors.New("unknown channel")
 	}
-	runtime.BrowserOpenURL(a.ctx, target)
-	return nil
+	return a.OpenStory(target)
 }
 
 // Keep the diagnostic HTTP endpoint separate from the native app.
@@ -109,7 +108,7 @@ func (a *App) serve(assets fs.FS) error {
 			http.Error(w, "invalid host", 403)
 			return
 		}
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; connect-src 'self' ws://127.0.0.1:45327; img-src 'self' https://cdn.nba.com https://tu.duoduocdn.com https://vpic-cover.puui.qpic.cn data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; connect-src 'self' ws://127.0.0.1:45327; img-src 'self' https://cdn.nba.com https://img.nba.cn https://tu.duoduocdn.com https://vpic-cover.puui.qpic.cn data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
 		mux.ServeHTTP(w, r)
 	})}
 	fmt.Println("http://" + host)
@@ -136,7 +135,13 @@ func openStore(dir string) (*sql.DB, error) {
 func main() {
 	headless := flag.Bool("serve", false, "serve diagnostic UI on loopback")
 	clip := flag.String("clip", "", "open a Courtside video")
+	catalog := flag.Bool("video-index", false, "read official video cards")
 	flag.Parse()
+	if *catalog {
+		indexing = true
+		playClip(cnCenter)
+		return
+	}
 	if *clip != "" {
 		if url := videoURL(*clip); url != "" {
 			playClip(url)
