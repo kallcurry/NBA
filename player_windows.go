@@ -16,13 +16,17 @@ func playClip(url string) {
 	ui := windows.NewLazySystemDLL("user32.dll")
 	class, _ := windows.UTF16PtrFromString("STATIC")
 	title, _ := windows.UTF16PtrFromString("场边 · 精彩回放")
-	hwnd, _, _ := ui.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)), 0x80030000, 0x80000000, 0, 980, 590, 0, 0, 0, 0)
+	// CW_USEDEFAULT is only valid for overlapped windows. Give a popup real desktop coordinates.
+	width, _, _ := ui.NewProc("GetSystemMetrics").Call(0)
+	height, _, _ := ui.NewProc("GetSystemMetrics").Call(1)
+	w, h := min(width, uintptr(960)), min(height, uintptr(540))
+	hwnd, _, _ := ui.NewProc("CreateWindowExW").Call(0, uintptr(unsafe.Pointer(class)), uintptr(unsafe.Pointer(title)), 0x80030000, (width-w)/2, (height-h)/2, w, h, 0, 0, 0, 0)
 	if hwnd == 0 {
 		return
 	}
 	view := edge.NewChromium()
 	if !indexing {
-		view.AdditionalBrowserArgs = []string{"--autoplay-policy=no-user-gesture-required"}
+		view.AdditionalBrowserArgs = []string{"--autoplay-policy=no-user-gesture-required", "--disable-backgrounding-occluded-windows", "--disable-features=CalculateNativeWinOcclusion"}
 	}
 	sample := regexp.MustCompile(`^frames:[0-9]{1,5}:[0-9]{1,5}:[0-9]{1,8}$`)
 	test := os.Getenv("COURTSIDE_PLAYBACK_TEST") == "1"
@@ -90,7 +94,10 @@ func playClip(url string) {
 			ui.NewProc("PostQuitMessage").Call(0)
 			return 0
 		case 5:
-			if a != 1 {
+			if a == 1 {
+				_ = view.Hide()
+			} else {
+				_ = view.Show()
 				view.Resize()
 				round(b&65535, b>>16, a == 2)
 			}
@@ -104,10 +111,11 @@ func playClip(url string) {
 	}
 	if !indexing {
 		ui.NewProc("ShowWindow").Call(hwnd, 5)
+		_ = view.Show()
 		view.Focus()
 	}
 	view.Resize()
-	round(980, 590, false)
+	round(w, h, false)
 	view.Init(playerScript())
 	view.Navigate(url)
 	get, translate, dispatch := ui.NewProc("GetMessageW"), ui.NewProc("TranslateMessage"), ui.NewProc("DispatchMessageW")
