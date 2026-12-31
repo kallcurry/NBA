@@ -32,4 +32,4 @@ jobs:
         shell: pwsh
         run: |
           Expand-Archive Courtside-windows-amd64.zip -DestinationPath app
-          node tests/windows-media.mjs
+          ./tests/media.ps1 -Inspect
