@@ -49,3 +49,43 @@ func TestRealClips(t *testing.T) {
 	}
 	t.Log(counts)
 }
+
+func TestOfficialCatalog(t *testing.T) {
+	records := parseCards([]byte(`[
+ {"Title":"31日十佳球","Link":"https://china.nba.cn/article/2612311312259901","Image":"https://invalid.example/photo"},
+ {"Title":"重复","Link":"https://china.nba.cn/article/2612311312259901"},
+ {"Title":"【全场集锦】爵士111-115尼克斯","Duration":"04:05","Link":"https://china.nba.cn/article/2612311318217401"},
+ {"Title":"马尔卡宁vs尼克斯 24分8篮板","Duration":"03:11","Link":"https://china.nba.cn/article/2612311312259902"},
+ {"Title":"bad","Link":"https://china.nba.cn/article/2612311312259901?foo"}
+ ]`))
+	if len(records) != 3 || records[0].Image != "" || records[0].PlayDate != "2026-12-30" {
+		t.Fatalf("bad index: %+v", records)
+	}
+	us := Story{Title: "Top 10 Plays - December 30, 2026", Kind: "十佳球", Link: "https://www.nba.com/watch/video/top-10-plays-december-30-2026", PlayDate: "2026-12-30", Tags: []string{"First Last"}}
+	merged := mergeOfficial(append(records, us))
+	if len(merged) != 3 || merged[0].Alternative != us.Link || len(merged[0].Tags) != 1 {
+		t.Fatal(merged)
+	}
+	us.PlayDate = "2026-12-29"
+	if sameEdition(records[0], us) {
+		t.Fatal("different top plays edition")
+	}
+	for _, tc := range []struct {
+		i     int
+		title string
+		match bool
+	}{
+		{1, "尼克斯115-111爵士", true}, {1, "尼克斯115-113爵士", false}, {1, "尼克斯115-111公牛", false},
+		{2, "马尔卡宁24分5记三分 爵士111-115尼克斯", true}, {2, "马尔卡宁25分 爵士111-115尼克斯", false}, {2, "乔治24分 爵士111-115尼克斯", false},
+	} {
+		cn := records[tc.i]
+		other := Story{Title: tc.title, Kind: cn.Kind, Date: cn.Date}
+		if sameEdition(cn, other) != tc.match {
+			t.Error(tc.title)
+		}
+		other.Date = "2026-12-20T04:30:00Z"
+		if sameEdition(cn, other) {
+			t.Error("different day")
+		}
+	}
+}

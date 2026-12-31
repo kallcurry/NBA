@@ -1,11 +1,17 @@
 <script setup lang="ts">
-import { ChevronRight, Play } from '@lucide/vue'
+import { Play } from '@lucide/vue'
 import { artwork, openStory, stamp, headline, type Story } from '../media'
 defineProps<{ items: Story[] }>()
 </script>
 <template>
   <div class="stories">
-    <button v-for="v of items" :key="v.Link" :title="v.Title + ' · 在场边打开'" @click="openStory(v)">
+    <button
+      v-for="(v, i) of items"
+      :style="{ '--order': i % 4 }"
+      :key="v.Link"
+      :title="v.Title + ' · 在场边打开'"
+      @click="openStory(v)"
+    >
       <div class="still">
         <em>{{
           v.Kind === '十佳球' ? 'TOP 10' : v.Kind === '资讯' ? 'NEWS' : v.Kind === '集锦' ? 'RECAP' : 'PLAYS'
@@ -22,10 +28,9 @@ defineProps<{ items: Story[] }>()
         <span v-if="v.Kind !== '资讯'"
           ><Play fill="currentColor" :size="14" />{{ v.Duration || '播放' }}</span
         >
-        <ChevronRight class="out" :size="20" />
       </div>
       <div class="meta">
-        {{ v.Source || v.Kind }} <time>{{ stamp(v) }}</time>
+        {{ v.Kind }} <time>{{ stamp(v) }}</time>
       </div>
       <strong>{{ headline(v) }}</strong>
     </button>
@@ -44,7 +49,8 @@ defineProps<{ items: Story[] }>()
   text-align: left;
   min-width: 0;
   border-radius: 21px;
-  background: linear-gradient(125deg, #203350, #111c30);
+  background: var(--panel);
+  animation: mediaUp 0.48s var(--ease) calc(var(--order) * 55ms) backwards;
   overflow: hidden;
   padding: 0 0 18px;
   transition:
@@ -90,8 +96,7 @@ defineProps<{ items: Story[] }>()
 button:hover img {
   transform: scale(1.045);
 }
-.still span,
-.out {
+.still span {
   position: absolute;
   right: 12px;
   background: #07111ede;
@@ -103,17 +108,11 @@ button:hover img {
   bottom: 10px;
   font-size: 15px;
 }
-.out {
-  top: 12px;
-  bottom: auto;
-  width: 30px;
-  height: 30px;
-  padding: 5px;
-}
+
 .meta {
   margin: 15px 17px 8px;
   font-size: 15px;
-  color: #87dbff;
+  color: var(--mint);
   display: flex;
   justify-content: space-between;
 }
@@ -130,5 +129,11 @@ strong {
   margin: 0 17px;
   font-size: clamp(17px, 1.22vw, 24px);
   white-space: normal;
+}
+@keyframes mediaUp {
+  from {
+    transform: translateY(17px);
+    opacity: 0;
+  }
 }
 </style>

@@ -42,7 +42,6 @@ export async function read(link: string) {
 }
 export async function openStory(v: Story) {
   const domestic =
-    v.Link === 'https://china.nba.cn/videos' ||
     /^https:\/\/china\.nba\.cn\/article\/[0-9]{16}$/.test(v.Link) ||
     /^https:\/\/v\.qq\.com\/x\/page\/[A-Za-z0-9]{11}\.html$/.test(v.Link)
   if (!domestic && !/^https:\/\/www\.nba\.com\/(news|watch\/video)\/[a-zA-Z0-9_-]+\/?$/.test(v.Link)) return
@@ -51,7 +50,7 @@ export async function openStory(v: Story) {
       const app = window.go.main.App
       if (app.OpenClip) await app.OpenClip(v)
       else await app.OpenStory(v.Link)
-      return
+      return true
     } catch {}
   }
   reading.value = v

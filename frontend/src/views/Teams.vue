@@ -119,9 +119,14 @@ onUnmounted(() => clearInterval(interval))
         <RouterLink class="teamlink" :to="'/team/' + t.id"
           ><img class="crest" :src="`/teams/${t.id}.svg`" alt="" />{{ t.name }}<ArrowUpRight :size="15"
         /></RouterLink>
-        <span>{{ s.get(t.id) ? `${s.get(t.id)!.Wins} / ${s.get(t.id)!.Losses}` : '—' }}</span><span>{{
-          s.get(t.id) ? pct(s.get(t.id)!) : '—'
-        }}</span>
+        <span>{{ s.get(t.id) ? `${s.get(t.id)!.Wins} / ${s.get(t.id)!.Losses}` : '—' }}</span><span
+          class="pct"
+          >{{ s.get(t.id) ? pct(s.get(t.id)!) : '—'
+          }}<i
+            v-if="s.get(t.id) && s.get(t.id)!.Wins + s.get(t.id)!.Losses > 0"
+            :style="{ '--pct': (100 * s.get(t.id)!.Wins) / (s.get(t.id)!.Wins + s.get(t.id)!.Losses) + '%' }"
+            aria-hidden="true"
+        /></span>
         <FollowStar :id="t.id" />
       </div>
     </section>

@@ -56,7 +56,9 @@ const start = computed(() =>
       : duration(props.game.Period) - 120,
 )
 const recent = computed(() => stats.value.plays.filter((p) => p.seconds >= start.value))
-const focus = computed(() => recent.value[point.value] || recent.value.at(-1))
+const focus = computed(() =>
+  point.value === -2 ? undefined : recent.value[point.value] || recent.value.at(-1),
+)
 const keyPlay = computed(
   () => [...stats.value.plays].reverse().find((p) => p.flip) || stats.value.plays.at(-1),
 )
@@ -76,7 +78,8 @@ function render() {
     plot.on('updateAxisPointer', (event: unknown) => {
       const x = (event as { axesInfo?: { value: number }[] }).axesInfo?.[0]?.value
       if (x == null) return
-      point.value = recent.value.findLastIndex((p) => p.seconds <= x)
+      const idx = recent.value.findLastIndex((p) => p.seconds <= x)
+      point.value = idx < 0 ? -2 : idx
     })
     plot.getZr().on('globalout', () => {
       point.value = -1
@@ -138,9 +141,22 @@ function render() {
         symbol: 'circle',
         showSymbol: !full.value,
         symbolSize: 7,
-        color: i ? '#ffbd71' : '#73dcff',
+        color: i ? '#ffbd71' : '#95f4d0',
         lineStyle: { width: 2.4 },
-        areaStyle: { opacity: 0.24 },
+        areaStyle: {
+          opacity: 1,
+          color: {
+            type: 'linear',
+            x: 0,
+            x2: 0,
+            y: i ? 1 : 0,
+            y2: i ? 0 : 1,
+            colorStops: [
+              { offset: 0, color: i ? '#ffbd7166' : '#95f4d066' },
+              { offset: 1, color: i ? '#ffbd710a' : '#95f4d00a' },
+            ],
+          },
+        },
         label: {
           show: !full.value,
           position: i ? 'bottom' : 'top',
@@ -199,13 +215,17 @@ onBeforeUnmount(() => {
           ><img :src="`/teams/${game.b}.svg`" alt="" />{{ name(false) }}领先</span
         >
       </div>
-      <aside v-if="full" aria-label="得分回合">
+      <aside
+        v-if="full"
+        :style="{ '--moment': focus?.away ? 'var(--mint)' : '#ffbd71' }"
+        aria-label="得分回合"
+      >
         <template v-if="focus"
           ><span
             >{{ point >= 0 ? '选中回合' : '最近得分' }} · {{ quarter(focus.period) }} {{ focus.clock }}</span
           ><strong>{{ focus.a }} – {{ focus.b }}</strong
           ><b>{{ name(focus.away) }} · {{ focus.player }} +{{ focus.pts }}</b></template
-        ><span v-else>该时段暂无得分</span>
+        ><span v-else>{{ point === -2 ? '此时段尚未得分' : '该时段暂无得分' }}</span>
         <div v-if="keyPlay?.flip && range === 0" class="turning">
           最近一次反超 · {{ quarter(keyPlay.period) }} {{ keyPlay.clock }}<br />{{
             keyPlay.player || name(keyPlay.away)

@@ -39,7 +39,7 @@ func playClip(url string) {
 			post.Call(hwnd, 16, 0, 0)
 			return
 		}
-		if test && (sample.MatchString(command) || len(command) < 600 && len(command) > 5 && command[:5] == "diag:") {
+		if test && sample.MatchString(command) {
 			str, _ := windows.UTF16PtrFromString(command)
 			ui.NewProc("SetWindowTextW").Call(hwnd, uintptr(unsafe.Pointer(str)))
 		}

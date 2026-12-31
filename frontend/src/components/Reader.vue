@@ -52,13 +52,16 @@ function close() {
       <section>
         <h1 id="story-title">{{ headline(reading) }}</h1>
         <div v-if="failed" role="status">
-          {{
-            reading.Kind === '资讯'
-              ? '正文暂时无法加载'
-              : '请在桌面版中使用场边播放器，播放受地区与账号权限限制。'
-          }}
+          {{ reading.Kind === '资讯' ? '正文暂时无法加载' : '这段视频暂时无法播放。' }}
           <button v-if="reading.Kind === '资讯'" @click="show"><RefreshCw :size="18" />重新加载</button>
-          <button v-else-if="reading.Kind !== '资讯' && desktop" @click="openStory(reading).then(close)">
+          <button
+            v-else-if="reading.Kind !== '资讯' && desktop"
+            @click="
+              openStory(reading).then((ok) => {
+                if (ok) close()
+              })
+            "
+          >
             重新播放
           </button>
         </div>

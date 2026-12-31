@@ -10,6 +10,7 @@ import Leaders from './views/Leaders.vue'
 import './base.css'
 import './pc.css'
 import './desktop.css'
+import './courtside.css'
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [

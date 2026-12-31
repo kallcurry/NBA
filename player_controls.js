@@ -34,17 +34,31 @@
         button.onmousedown = (e) => {
           if (!e.button) send(cmd);
         };
-      else if(cmd==='sound'){
-        const update=()=>{
-          const v=document.querySelector('video')
-          const muted=!v||v.muted||v.volume===0
-          button.title=muted?'打开声音 (M)':'静音 (M)'
-          button.setAttribute('aria-label',button.title)
-          button.querySelector('path').setAttribute('d', muted?path:'M2 6h3l4-3v10l-4-3H2zM11 5q3 3 0 6M13 3q4 5 0 10')
-        }
-        document.addEventListener('volumechange',update,true)
-        button.onclick=()=>{const v=document.querySelector('video');if(v){if(v.volume===0){v.volume=.7;v.muted=false}else v.muted=!v.muted;update()}}
-      }else button.onclick = () => send(cmd);
+      else if (cmd === "sound") {
+        const update = () => {
+          const v = document.querySelector("video");
+          const muted = !v || v.muted || v.volume === 0;
+          button.title = muted ? "打开声音 (M)" : "静音 (M)";
+          button.setAttribute("aria-label", button.title);
+          button
+            .querySelector("path")
+            .setAttribute(
+              "d",
+              muted ? path : "M2 6h3l4-3v10l-4-3H2zM11 5q3 3 0 6M13 3q4 5 0 10",
+            );
+        };
+        document.addEventListener("volumechange", update, true);
+        button.onclick = () => {
+          const v = document.querySelector("video");
+          if (v) {
+            if (v.volume === 0) {
+              v.volume = 0.7;
+              v.muted = false;
+            } else v.muted = !v.muted;
+            update();
+          }
+        };
+      } else button.onclick = () => send(cmd);
       root.querySelector("div").appendChild(button);
     }
     document.documentElement.appendChild(host);

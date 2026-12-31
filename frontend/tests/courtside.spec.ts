@@ -650,3 +650,47 @@ test('either side can be replaced without losing the other game', async ({ page:
   await p.locator('[data-back]').click()
   await expect.poll(links).toEqual(['3', '5'])
 })
+
+test('media previews are stable and launch the selected video once without an external tab', async ({
+  page: p,
+}) => {
+  const Items = ['十佳球', '集锦', '高光', '资讯', '高光'].map((Kind, i) => ({
+    Title: Kind + ' · ' + i,
+    Kind,
+    Source: 'NBA 中国',
+    Image: '/court.png',
+    Date: '2026-12-31T02:00:00Z',
+    Link: 'https://china.nba.cn/article/261231131225990' + i,
+    Duration: '03:00',
+  }))
+  await p.route('**/api/media', (r) => r.fulfill({ json: { Items } }))
+  await p.keyboard.press('5')
+  const queue = p.locator('.queue button'),
+    hero = p.locator('.leadStory')
+  await expect(queue).toHaveCount(3)
+  await expect(p.getByRole('button', { name: 'NBA 中国', exact: true })).toHaveCount(0)
+  await p.evaluate(() => {
+    Object.assign(window, {
+      go: {
+        main: {
+          App: {
+            OpenClip: (v: { Link: string }) =>
+              (document.body.dataset.clip = (document.body.dataset.clip || '') + v.Link),
+          },
+        },
+      },
+    })
+  })
+  await queue.nth(1).hover()
+  await expect(hero).toContainText('高光 · 2')
+  await expect(p.locator('body')).not.toHaveAttribute('data-clip')
+  await hero.click()
+  await expect(p.locator('body')).toHaveAttribute('data-clip', Items[2].Link)
+  expect(p.context().pages().length).toBe(1)
+  await p.locator('.press h1').hover()
+  await expect(hero).toContainText('十佳球 · 0')
+  await queue.first().focus()
+  await expect(hero).toContainText('集锦 · 1')
+  await p.setViewportSize({ width: 960, height: 640 })
+  expect(await p.locator('.program').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2)
+})

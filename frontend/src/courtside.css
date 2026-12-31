@@ -1,0 +1,228 @@
+:root {
+  --mint: #95f4d0;
+  --ember: #ed623d;
+  --ink: #071414;
+  --panel: linear-gradient(130deg, #1b2939eb, #111a27f2);
+  --curve: clamp(20px, 1.8vw, 32px);
+  --ease: cubic-bezier(0.2, 0.82, 0.22, 1);
+  --hairline: 1px solid #e6f4ff15;
+}
+.shell .arena svg {
+  opacity: 0.055;
+}
+.shell .arena .glow {
+  opacity: 0.23;
+}
+.shell #view .box {
+  border-radius: var(--curve);
+  background: var(--panel);
+  border: var(--hairline);
+  box-shadow: 0 12px 32px #00000012;
+}
+.shell #view .box.seasonSummary {
+  background:
+    radial-gradient(ellipse at 12% 100%, color-mix(in srgb, var(--accent) 45%, transparent), transparent 65%),
+    var(--panel);
+}
+#view h1,
+#view h2,
+.ticket .result,
+#home .tipoff {
+  letter-spacing: -0.025em;
+}
+.shell #home .stage .bill .stars {
+  background:
+    radial-gradient(ellipse 52% 95% at 0% 50%, color-mix(in srgb, var(--away) 76%, transparent), transparent),
+    radial-gradient(
+      ellipse 52% 95% at 100% 50%,
+      color-mix(in srgb, var(--host) 76%, transparent),
+      transparent
+    ),
+    linear-gradient(180deg, #040b1740, #060d18b3);
+}
+#home .feature .open {
+  background: var(--mint);
+  color: var(--ink);
+  box-shadow: 0 8px 36px #69eeb223;
+  transition:
+    box-shadow 0.3s,
+    transform 0.28s var(--ease);
+}
+#home .feature:hover .open {
+  box-shadow: 0 10px 38px #69eeb235;
+  transform: translateY(-2px);
+}
+#home .ticket {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px #ffffff13;
+}
+#home .ticket.selected {
+  background:
+    radial-gradient(ellipse at 0 100%, color-mix(in srgb, var(--away) 37%, transparent), transparent 80%),
+    radial-gradient(ellipse at 100% 0, color-mix(in srgb, var(--host) 32%, transparent), transparent 70%),
+    #172633;
+  box-shadow: inset 0 0 0 1.5px var(--mint);
+}
+#home .ticket.selected:after {
+  inset: 0 14% auto;
+  background: linear-gradient(90deg, transparent, var(--mint), transparent);
+  box-shadow: none;
+}
+#home .ticket.selected .state,
+#home .ticket.live .state,
+#home .ticket.live time {
+  color: var(--mint);
+}
+#home .ticket.live .state:before {
+  background: var(--mint);
+}
+#home .ticket .side .result.behind {
+  color: #afbdce;
+}
+#home .ticket .side .result {
+  font-variant-numeric: tabular-nums;
+}
+#home .filters label:has(input:checked),
+#view .chips button.on,
+#view .segments a.router-link-active,
+.shell .dock a.router-link-active {
+  background: var(--mint);
+  color: var(--ink);
+}
+#home #sync:not(.warn) {
+  min-width: 40px;
+  padding: 0;
+  color: var(--mint);
+  display: grid;
+  place-items: center;
+}
+#home .filters,
+#view .chips,
+#view .segments,
+.shell .dock {
+  background: #101b28ed;
+  border: var(--hairline);
+}
+#home .trackBtn {
+  color: #e0eaf4;
+  background: #1a2938;
+  border: var(--hairline);
+}
+#home .trackBtn:hover {
+  background: #304459;
+}
+#view .standings .rankLine:not(.labels) {
+  border-radius: 12px;
+  transition: background 0.22s;
+}
+#view .standings .rankLine:not(.labels):hover {
+  background: #d2edff0a;
+}
+#view .pct {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+#view .pct i {
+  width: clamp(48px, 4.6vw, 92px);
+  height: 3px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--mint) var(--pct), #ffffff16 var(--pct));
+}
+#view .leaderMetric {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 16px;
+  flex: 1;
+  padding-left: 22px;
+}
+#view .leaderMetric i {
+  width: min(28vw, 460px);
+  height: 8px;
+  display: block;
+  background: #ffffff0b;
+  border-radius: 8px;
+  overflow: hidden;
+}
+#view .leaderMetric i:before {
+  content: '';
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 58%, #9fb5cd), var(--mint));
+  display: block;
+  width: var(--value);
+  height: 100%;
+  border-radius: 8px;
+  transform-origin: left;
+  animation: stretch 0.48s var(--ease) backwards;
+}
+#view .leaderMetric b {
+  width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@keyframes stretch {
+  from {
+    transform: scaleX(0);
+  }
+}
+#view .momentum .insights {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 1fr 1.2fr;
+  gap: 10px;
+  border: 0;
+}
+#view .momentum .insights span {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #060d194d;
+  font-size: clamp(14px, 1vw, 19px);
+}
+#view .momentum .insights b {
+  font-size: clamp(16px, 1.36vw, 30px);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+#view .momentum .legendSide:not(.bottom) {
+  color: var(--mint);
+}
+#view .momentum aside {
+  background:
+    radial-gradient(ellipse at 20% 0%, color-mix(in srgb, var(--moment) 18%, transparent), transparent 80%),
+    #0a1422;
+  transition: background 0.2s;
+}
+#view .momentum aside b {
+  color: var(--moment);
+}
+#view .momentum aside strong {
+  font-variant-numeric: tabular-nums;
+}
+#days .monthGrid button[aria-pressed='true'] {
+  background: var(--mint);
+  color: var(--ink);
+}
+#days .monthGrid button:not([aria-pressed='true']):hover {
+  background: #96efce25;
+  color: #effffd;
+}
+#days .monthGrid button {
+  transition:
+    background 0.22s,
+    transform 0.2s var(--ease);
+}
+#days .monthGrid button:hover {
+  transform: translateY(-2px);
+}
+body.calm * {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

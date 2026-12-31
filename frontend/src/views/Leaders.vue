@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { metrics } from '../api'
+import { club, metrics } from '../api'
 import { useStore } from '../store'
 import DatePicker from '../components/DatePicker.vue'
 import TeamLink from '../components/TeamLink.vue'
@@ -60,8 +60,19 @@ const row = computed(() => rows.value.find((v) => v.p.PersonID === id))
         :to="'/player/' + p.PersonID"
         ><span
           >{{ i + 1 }}<Portrait :team="t" leader />{{ p.Name
-          }}<img class="crest" :src="`/teams/${n}.svg`" alt="" /></span
-        ><b>{{ p[s.metric] || '—' }}</b></RouterLink
+          }}<img class="crest" :src="`/teams/${n}.svg`" alt=""
+        /></span>
+        <div class="leaderMetric">
+          <i
+            aria-hidden="true"
+            :key="s.metric"
+            :style="{
+              '--accent': '#' + club(n).color,
+              '--value':
+                (100 * (Number(p[s.metric]) || 0)) / Math.max(1, Number(rows[0]?.p[s.metric]) || 0) + '%',
+            }"
+          /><b>{{ p[s.metric] || '—' }}</b>
+        </div></RouterLink
       ><template v-if="!rows.length">本日暂无球员数据</template>
     </div></template
   >

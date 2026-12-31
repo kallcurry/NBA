@@ -9,6 +9,7 @@ import Book from '../components/Book.vue'
 import RevealScores from '../components/RevealScores.vue'
 import Recent from '../components/Recent.vue'
 import { recap, type Recap } from '../recap'
+import { magazine, type Story } from '../media'
 import StoryGrid from '../components/StoryGrid.vue'
 import BoxPlayers from '../components/BoxPlayers.vue'
 import Report from '../components/Report.vue'
@@ -92,12 +93,37 @@ watch(
   },
   { immediate: true },
 )
+const localClips = ref<Story[]>([])
+const clips = computed(() => [...localClips.value, ...(detail.value?.Clips || [])])
+watch(
+  () => g.value?.done && !s.prefs.privacy,
+  async (enabled) => {
+    if (!enabled || !g.value || !window.go?.main?.App) return
+    const game = g.value
+    try {
+      const m = await magazine()
+      if (g.value?.id !== game.id) return
+      localClips.value = m.Items.filter(
+        (v) =>
+          v.Source === 'NBA 中国' &&
+          v.Kind === '集锦' &&
+          v.Title.includes(club(game.a).name) &&
+          v.Title.includes(club(game.b).name) &&
+          new Date(Date.parse(v.Date) + 8 * 3600000).toISOString().slice(0, 10) === game.date,
+      )
+    } catch {
+      /* The game report remains usable independently. */
+    }
+  },
+  { immediate: true },
+)
 async function open(key: 'nba' | 'qq') {
   dialog.value?.close()
   try {
     await openChannel(key)
+    s.notify('直播平台地址已复制')
   } catch {
-    s.notify('无法打开观赛渠道')
+    s.notify('复制地址失败')
   }
 }
 function retry() {
@@ -109,7 +135,7 @@ const links = computed(() => [
   ['quarters', '分节得分'],
   ['compare', '球队对比'],
   ['players', '球员数据'],
-  ...(detail.value?.Clips?.length ? [['clips', '集锦']] : []),
+  ...(clips.value.length ? [['clips', '集锦']] : []),
   ['recent', '近期比赛'],
 ])
 const current = ref('overview'),
@@ -181,7 +207,7 @@ onUnmounted(() => shell?.removeEventListener('scroll', updateNav))
         >
           {{ key === 'overview' && pinned && detail && !valid ? '统计至 ' + s.score(displayed) : title }}
         </button>
-        <button @click="dialog?.showModal()">观赛渠道</button>
+        <button v-if="!g.done" @click="dialog?.showModal()">观赛渠道</button>
       </div>
       <div v-if="(detail && !valid) || failed" class="detailNotice" role="status">
         {{
@@ -197,9 +223,9 @@ onUnmounted(() => shell?.removeEventListener('scroll', updateNav))
       </section>
       <TeamComparison id="compare" :game="displayed" :detail="detail" :busy="busy" @retry="load" />
       <BoxPlayers id="players" :game="displayed" :detail="detail" :busy="busy" @retry="load" />
-      <template v-if="detail?.Clips?.length"
+      <template v-if="clips.length"
         ><h2 id="clips">本场集锦与高光</h2>
-        <StoryGrid :items="detail.Clips.slice(0, 8)"
+        <StoryGrid :items="clips.slice(0, 8 + localClips.length)"
       /></template>
     </template>
     <div id="recent" class="twocol"><Recent v-for="n in [g.a, g.b]" :key="n" :id="n" :except="g.id" /></div>
@@ -208,8 +234,8 @@ onUnmounted(() => shell?.removeEventListener('scroll', updateNav))
         <h2>观赛渠道</h2>
         <button @click="dialog?.close()">关闭</button>
       </div>
-      <button class="pill" @click="open('nba')">NBA 中国</button
-      ><button class="pill" @click="open('qq')">腾讯体育</button>
+      <button class="pill" @click="open('nba')">复制 NBA 直播地址</button
+      ><button class="pill" @click="open('qq')">复制腾讯体育地址</button>
     </dialog></template
   >
   <div class="loading" v-else>

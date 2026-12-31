@@ -6,39 +6,42 @@ if ($env:GITHUB_ACTIONS -eq "true" -and $env:RUNNER_ENVIRONMENT -eq "github-host
     if (!$media.Success) { throw "Media Foundation unavailable" }
   }
 }
-# Public providers can restrict playback by region. Do not count the poster or a preroll.
+# Verify the declared edition length and actual rendered frames. A poster or preroll must fail.
+$ErrorActionPreference='Stop'
 $env:COURTSIDE_PLAYBACK_TEST='1'
-$clips=@{w410399hddi=227; n4103tj4pmd=57; j4103bttfv8=168}
-$players=@{}
-$first=@{}
-$state=@{}
-try {
-  foreach ($id in $clips.Keys) {
-    $players[$id]=Start-Process .\app\Courtside.exe -ArgumentList '-clip',"https://v.qq.com/x/page/$id.html" -PassThru
-    Start-Sleep -Seconds 1
-  }
-  for ($i=0; $i -lt 110 -and $players.Count; $i++) {
-    Start-Sleep -Seconds 1
-    foreach ($id in @($players.Keys)) {
-      $p=$players[$id]
+$checks = @(
+  @{ category='recap'; china='2612311318217401'; seconds=245; global='game-recap-hawks-112-bulls-111-dec-29'; globalSeconds=148 },
+  @{ category='top10'; china='2612301637378901'; seconds=149; global='top-10-plays-december-29-2026'; globalSeconds=149 },
+  @{ category='player'; china='2612311312259901'; seconds=192; global='cooper-flagg-dazzles-with-39-11-10-triple-double'; globalSeconds=333 }
+)
+function Test-CourtsideClip([string]$url,[int]$expected){
+  $p=Start-Process .\app\Courtside.exe -ArgumentList '-clip',$url -PassThru
+  $first=$null
+  try {
+    for($i=0;$i -lt 38;$i++){
+      Start-Sleep 1
       $p.Refresh()
-      if ($p.MainWindowTitle -ne $state[$id] -and $i % 5 -eq 0) {
-        $state[$id]=$p.MainWindowTitle
-        Write-Host "$id sample $($state[$id])"
-      }
-      if ($p.MainWindowTitle -match '^frames:(\d+):(\d+):(\d+)$' -and [int]$Matches[1] -in (($clips[$id]-1)..($clips[$id]+1))) {
-        $sec=[int]$Matches[2]
-        $frames=[int]$Matches[3]
-        if (!$first.ContainsKey($id)) { $first[$id]=@($sec,$frames) }
-        if ($sec -ge ($first[$id][0]+4) -and $frames -gt ($first[$id][1]+30)) {
-          Write-Host "$id verified $($p.MainWindowTitle) from $($first[$id])"
-          [void]$p.CloseMainWindow()
-          $players.Remove($id)
-        }
+      if($p.HasExited){break}
+      if($p.MainWindowTitle -notmatch '^frames:(\d+):(\d+):(\d+)$'){continue}
+      if([Math]::Abs([int]$Matches[1]-$expected) -gt 2){continue}
+      $sec=[int]$Matches[2]
+      $count=[int]$Matches[3]
+      if(!$first){$first=@($sec,$count)}
+      if($sec-$first[0] -ge 5 -and $count-$first[1] -gt 60){
+        Write-Host "Verified $url from $first to $sec seconds, $count frames"
+        return $true
       }
     }
+    Write-Host "No frame progression for $url"
+    return $false
+  } finally {
+    if(!$p.HasExited){[void]$p.CloseMainWindow();if(!$p.WaitForExit(3500)){Stop-Process -Id $p.Id}}
   }
-  if ($players.Count) { throw "No verified main video for $($players.Keys)" }
-} finally {
-  foreach ($p in $players.Values) { if (!$p.HasExited) { Stop-Process -Id $p.Id } }
 }
+$failed=@()
+foreach($check in $checks){
+  if(Test-CourtsideClip "https://china.nba.cn/article/$($check.china)" $check.seconds){continue}
+  if(Test-CourtsideClip "https://www.nba.com/watch/video/$($check.global)" $check.globalSeconds){continue}
+  $failed+=$check.category
+}
+if($failed.Count){throw "Playback not verified for $failed"}

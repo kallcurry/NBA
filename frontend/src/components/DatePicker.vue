@@ -7,6 +7,11 @@ const s = useStore(),
   dialog = ref<HTMLDialogElement>(),
   cursor = ref(s.day),
   entry = ref(s.day)
+const gameDays = computed(() => {
+  const days = new Map<string, number>()
+  for (const g of s.all) days.set(g.date, (days.get(g.date) || 0) + 1)
+  return days
+})
 const month = computed(() => cursor.value.slice(0, 7))
 const dates = computed(() => {
   const first = month.value + '-01',
@@ -50,17 +55,18 @@ function pick(d: string) {
       ><button aria-label="下一年" @click="move(12)"><ChevronsRight /></button>
     </div>
     <div class="monthGrid">
-      <span v-for="w in '一二三四五六日'" :key="w">{{ w }}</span
-      ><button
+      <span v-for="w in '一二三四五六日'" :key="w">{{ w }}</span><button
         v-for="d in dates"
         :key="d"
         :class="{ other: !d.startsWith(month), now: d === today() }"
         :aria-pressed="s.day === d"
         :aria-label="d"
         :data-day="d"
+        :title="gameDays.has(d) ? d + ' · ' + gameDays.get(d) + ' 场' : d"
         @click="pick(d)"
       >
-        {{ +d.slice(-2) }}
+        {{ +d.slice(-2)
+        }}<i v-if="gameDays.has(d)" :style="{ width: Math.min(24, 5 + gameDays.get(d)! * 1.25) + 'px' }" />
       </button>
     </div>
     <form @submit.prevent="pick(entry)">
@@ -179,5 +185,23 @@ dialog form input {
   .calendarNav svg {
     width: 18px;
   }
+}
+.monthGrid button {
+  position: relative;
+}
+.monthGrid i {
+  position: absolute;
+  bottom: 2px;
+  height: 3px;
+  background: var(--mint);
+  border-radius: 4px;
+}
+.monthGrid [aria-pressed='true'] i {
+  background: var(--ink);
+}
+#days {
+  background:
+    radial-gradient(ellipse at 10% 0%, #22423f, transparent 58%),
+    radial-gradient(ellipse at 96% 120%, #3a3042, transparent 50%), #0c1724;
 }
 </style>

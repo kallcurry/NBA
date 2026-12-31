@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useStore } from '../store'
-import { EyeOff } from '@lucide/vue'
+import { EyeOff, Radio } from '@lucide/vue'
 import Lights from '../components/Lights.vue'
 import { club, today } from '../api'
 import DatePicker from '../components/DatePicker.vue'
@@ -196,6 +196,7 @@ onUnmounted(() => {
         </div>
         <button
           id="sync"
+          :aria-label="syncText + ' · 刷新赛程'"
           :class="{ warn: board?.stale }"
           @click="s.sync"
           :title="
@@ -204,7 +205,7 @@ onUnmounted(() => {
               : '重新获取赛况'
           "
         >
-          {{ syncText }}
+          <Radio v-if="board && !board.stale" :size="20" /><template v-else>{{ syncText }}</template>
         </button>
         <RevealScores />
         <RouterLink class="allTeams" to="/teams">全部球队　›</RouterLink
@@ -221,7 +222,11 @@ onUnmounted(() => {
           <article
             v-for="(t, index) in rows"
             :key="t.id"
-            :style="{ '--order': index % cols }"
+            :style="{
+              '--order': index % cols,
+              '--away': '#' + club(t.a).color,
+              '--host': '#' + club(t.b).color,
+            }"
             class="ticket"
             :class="{ selected: g?.id === t.id, live: t.live && !s.stale(t) }"
             @pointerenter="preview(t.id)"
@@ -248,9 +253,12 @@ onUnmounted(() => {
             <div class="side" v-for="side in [t.AwayTeam, t.HomeTeam]" :key="side.TeamID">
               <img class="crest" :src="`/teams/${side.TeamID - 1610612700}.svg`" alt="" />{{
                 club(side.TeamID - 1610612700).name
-              }}<b v-if="!s.prefs.privacy" class="result" :key="side.Score">{{
-                t.GameStatus > 1 ? side.Score : ''
-              }}</b
+              }}<b
+                v-if="!s.prefs.privacy"
+                class="result"
+                :class="{ behind: t.done && side.Score < Math.max(t.AwayTeam.Score, t.HomeTeam.Score) }"
+                :key="side.Score"
+                >{{ t.GameStatus > 1 ? side.Score : '' }}</b
               ><span v-else-if="t.GameStatus > 1" class="result"><EyeOff :size="17" /></span>
             </div>
           </article>

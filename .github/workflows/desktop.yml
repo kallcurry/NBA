@@ -1,26 +1,109 @@
-name: Windows player
-on: push
+name: Desktop
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
-  test:
-    runs-on: windows-latest
-    timeout-minutes: 10
+  package:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - shell: pwsh
-        run: |
-          Start-Process powershell -ArgumentList '-Command','Install-WindowsFeature Server-Media-Foundation' -PassThru | Select-Object -ExpandProperty Id | Out-File task
       - uses: actions/setup-go@v5
         with:
           go-version: '1.26.x'
-      - shell: pwsh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev dpkg-dev zip xvfb xdotool xauth
+      - run: make test package
+      - run: npm --prefix frontend test
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+      - name: Launch packaged Linux app and check Vue readiness
         run: |
-          mkdir app
-          mkdir frontend/dist
-          Set-Content frontend/dist/index.html 'test'
-          go build -tags desktop,production -ldflags="-H windowsgui" -o app/Courtside.exe .
-          if ($LASTEXITCODE) {exit 1}
-          Get-Process -Id (Get-Content task) -ErrorAction SilentlyContinue | Wait-Process -Timeout 220 -ErrorAction SilentlyContinue
-          Get-WindowsFeature Server-Media-Foundation
-          ./tests/probe.ps1
+          dpkg-deb -x dist/Courtside-linux-amd64.deb linux
+          xvfb-run -a bash tests/linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Courtside-desktop
+          path: |
+            dist/Courtside-windows-amd64.zip
+            dist/Courtside-linux-amd64.deb
+            dist/SHA256SUMS
+  windows-smoke:
+    runs-on: windows-latest
+    needs: package
+    timeout-minutes: 11
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Courtside-desktop
+      - name: Test packaged Windows window and Vue bridge
+        shell: pwsh
+        run: |
+          Expand-Archive Courtside-windows-amd64.zip -DestinationPath app
+          $app = Start-Process .\app\Courtside.exe -PassThru
+          try {
+            for ($i=0; $i -lt 30; $i++) {
+              Start-Sleep -Seconds 1
+              $app.Refresh()
+              if ($app.HasExited) { throw "Desktop process exited" }
+              if ($app.MainWindowHandle -ne 0 -and $app.Responding -and $app.MainWindowTitle -eq "Courtside · 场边") { break }
+            }
+            if ($app.MainWindowHandle -eq 0 -or !$app.Responding) { throw "No responsive window" }
+            if ($app.MainWindowTitle -ne "Courtside · 场边") { throw "Vue did not signal readiness via Wails" }
+            # The WebView must connect to this process's own loopback listener.
+            for ($i=0; $i -lt 10; $i++) {
+              $ports = Get-NetTCPConnection -LocalAddress 127.0.0.1 -OwningProcess $app.Id -ErrorAction SilentlyContinue
+              $listening = @($ports | Where-Object State -eq Listen | Select-Object -ExpandProperty LocalPort)
+              $live = $ports | Where-Object { $_.State -eq "Established" -and $_.RemoteAddress -eq "127.0.0.1" -and $_.LocalPort -in $listening }
+              if ($live) { break }
+              Start-Sleep -Milliseconds 500
+            }
+            if (!$live) { throw "No local scoreboard connection from WebView2" }
+            Add-Type -AssemblyName System.Drawing
+            $icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path .\app\Courtside.exe).Path)
+            if ($null -eq $icon -or $icon.ToBitmap().GetPixel(0,0).A -ne 0) { throw "Invalid taskbar icon" }
+            Add-Type -Name Window -Namespace Smoke -MemberDefinition @'
+              [System.Runtime.InteropServices.DllImport("user32.dll")]
+              public static extern bool ShowWindowAsync(System.IntPtr window, int action);
+              [System.Runtime.InteropServices.DllImport("user32.dll")]
+              public static extern bool IsZoomed(System.IntPtr window);
+              [System.Runtime.InteropServices.DllImport("user32.dll")]
+              public static extern bool IsIconic(System.IntPtr window);
+          '@
+            $hwnd = $app.MainWindowHandle
+            foreach ($action in 3,9,6,9) {
+              [void][Smoke.Window]::ShowWindowAsync($hwnd,$action)
+              for ($i=0; $i -lt 40; $i++) {
+                Start-Sleep -Milliseconds 100
+                $ready = ([Smoke.Window]::IsZoomed($hwnd) -eq ($action -eq 3)) -and ([Smoke.Window]::IsIconic($hwnd) -eq ($action -eq 6))
+                if ($ready) { break }
+              }
+              if (!$ready) { throw "Window state failed for action $action" }
+            }
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000)) { throw 'Window did not close' }
+          } finally {
+            if (!$app.HasExited) { Stop-Process -Id $app.Id }
+          }
+      - name: Check isolated Courtside video window
+        shell: pwsh
+        run: |
+          $viewer = Start-Process .\app\Courtside.exe -ArgumentList '-clip','https://www.nba.com/watch/video/top-10-plays-december-29-2026' -PassThru
+          try {
+            for ($i=0; $i -lt 30; $i++) {
+              Start-Sleep -Seconds 1
+              $viewer.Refresh()
+              if ($viewer.HasExited) { throw "Video process exited" }
+              if ($viewer.MainWindowHandle -ne 0 -and $viewer.Responding) { break }
+            }
+            if ($viewer.MainWindowHandle -eq 0 -or !$viewer.Responding) { throw "Missing native player window" }
+            if (!$viewer.CloseMainWindow() -or !$viewer.WaitForExit(10000)) { throw "Player did not close" }
+          } finally {
+            if (!$viewer.HasExited) { Stop-Process -Id $viewer.Id }
+          }
+      - name: Check Windows main content playback for all three categories
+        shell: pwsh
+        run: ./tests/media.ps1
