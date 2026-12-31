@@ -45,6 +45,9 @@ export interface Team {
   Statistics: Record<string, number> | null
 }
 export interface Recap {
+  Stale?: boolean
+  Source?: string
+  Splits?: number[][] | null
   Clips?: import('./media').Story[] | null
   Away: Team
   Home: Team

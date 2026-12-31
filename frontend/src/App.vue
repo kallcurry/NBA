@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from './store'
 import { ChevronLeft } from '@lucide/vue'
+import Reader from './components/Reader.vue'
 import Intro from './components/Intro.vue'
 import Arena from './components/Arena.vue'
 import { motion } from 'motion-v'
@@ -103,7 +104,7 @@ onMounted(() => {
     ref="main"
     @scroll="scroll"
   >
-    <Arena />
+    <Arena /><Reader />
     <Intro v-if="opening" :ready="!!s.board" @finish="opening = false" />
     <button
       v-if="page !== 'home'"

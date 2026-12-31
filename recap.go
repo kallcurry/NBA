@@ -25,6 +25,9 @@ type GameSide struct {
 	Statistics         *BoxStats
 }
 type Recap struct {
+	Stale      bool
+	Source     string
+	Splits     [][]int
 	Clips      []Story
 	Away, Home GameSide
 	Events     []ScoreEvent
@@ -144,6 +147,9 @@ func fillMissing(r *Recap, old Recap) {
 			links[v.Link] = true
 		}
 	}
+	if len(r.Splits) == 0 {
+		r.Splits = old.Splits
+	}
 	if len(r.Events) == 0 {
 		r.Events = old.Events
 	}
@@ -154,7 +160,7 @@ func fillMissing(r *Recap, old Recap) {
 		if len(side.Players) == 0 {
 			side.Players = prior.Players
 		}
-		if side.Inactives == nil {
+		if side.Inactives == nil && r.Source == old.Source {
 			side.Inactives = prior.Inactives
 		}
 	}
@@ -190,12 +196,10 @@ func (a *App) Recap(slug string) (Recap, error) {
 			}
 		}
 	}
-	r, err := requestRecap(slug, id, "play-by-play")
+	r, err := a.getStats(slug, id)
 	if err != nil {
-		r, err = requestRecap(slug, id, "box-score")
-	}
-	if err != nil {
-		if cached.Final && cached.At.After(time.Time{}) {
+		if !cached.At.IsZero() {
+			cached.Stale = true
 			return cached, nil
 		}
 		return Recap{}, err

@@ -598,3 +598,30 @@ test('startup loads behind the intro, receives live changes and falls back on di
   await socket!.close()
   await expect(page.locator('.ticket .result').first()).toHaveText('100')
 })
+
+test('news stays inside Courtside, handles errors and restores focus', async ({ page: p }) => {
+  const url = 'https://www.nba.com/news/fixture'
+  await p.route('**/api/media', (r) =>
+    r.fulfill({
+      json: { Items: [{ Link: url, Title: 'Home advantage', Kind: '资讯', Date: '2026-12-30T12:00:00Z' }] },
+    }),
+  )
+  let requests = 0
+  await p.route('**/api/story?*', (r) =>
+    ++requests === 1
+      ? r.fulfill({ status: 503 })
+      : r.fulfill({ json: 'First paragraph\n\n<script>plain text</script>' }),
+  )
+  await p.keyboard.press('5')
+  await p.locator('.leadStory').click()
+  await p.getByRole('button', { name: '重新加载', exact: true }).click()
+  await expect(p.locator('dialog.reader p')).toContainText('First paragraph')
+  await expect(p.locator('dialog.reader script')).toHaveCount(0)
+  await p.keyboard.press('Escape')
+  await expect(p.locator('dialog.reader')).toBeHidden()
+  await expect(p.locator('.leadStory')).toBeVisible()
+  await p.locator('.leadStory').click()
+  await expect(p.locator('dialog.reader p')).toContainText('First paragraph')
+  expect(requests).toBe(2)
+  expect(p.context().pages()).toHaveLength(1)
+})

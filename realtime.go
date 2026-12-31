@@ -93,6 +93,15 @@ func (s *sharedScores) put(date string, v snapshot) {
 }
 
 func (a *App) CachedToday() Board {
+	today := time.Now().In(beijing).Format(time.DateOnly)
+	if v, _ := a.scores.previous(today + "-view"); len(v.Games) > 0 {
+		for _, g := range v.Games {
+			if a.scores.sources != nil {
+				a.scores.sources.games.Store(g.GameID, g)
+			}
+		}
+		return Board{snapshot: v, Date: today, Stale: true}
+	}
 	return mergeDays(time.Now().In(beijing), func(d string) (snapshot, bool) { v, _ := a.scores.previous(d); return v, false })
 }
 func (a *App) LiveURL() string { return a.liveURL }

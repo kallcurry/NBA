@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { Play, ArrowUpRight, RefreshCw, EyeOff } from '@lucide/vue'
+import { Play, ChevronRight, RefreshCw, EyeOff } from '@lucide/vue'
 import { artwork, magazine, openStory, stamp, headline, type Story } from '../media'
 import { useStore } from '../store'
 import { club } from '../api'
@@ -74,7 +74,7 @@ onUnmounted(() => clearInterval(interval))
       {{ items.length ? '正在显示上次的资讯 · 重试' : '资讯暂时无法获取 · 重试' }}
     </button>
     <template v-if="hero">
-      <button class="leadStory" :key="hero.Link" title="在浏览器打开 NBA 官网" @click="openStory(hero)">
+      <button class="leadStory" :key="hero.Link" title="在场边打开" @click="openStory(hero)">
         <img
           v-if="hero.Image"
           :src="artwork(hero)"
@@ -91,9 +91,9 @@ onUnmounted(() => clearInterval(interval))
           >
           <span
             ><Play v-if="hero.Kind !== '资讯'" :size="18" fill="currentColor" />{{
-              hero.Kind === '资讯' ? '阅读原文' : '观看视频'
+              hero.Kind === '资讯' ? '阅读全文' : '观看视频'
             }}
-            {{ hero.Duration }} <ArrowUpRight :size="18"
+            {{ hero.Duration }} <ChevronRight :size="18"
           /></span>
         </div>
       </button>

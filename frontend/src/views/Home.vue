@@ -199,7 +199,9 @@ onUnmounted(() => {
           :class="{ warn: board?.stale }"
           @click="s.sync"
           :title="
-            board?.at ? '上次获取 ' + new Date(board.at).toLocaleString() + ' · 点击刷新' : '重新获取赛况'
+            board?.at
+              ? (g?.Source || 'NBA') + ' · 上次获取 ' + new Date(board.at).toLocaleString() + ' · 点击刷新'
+              : '重新获取赛况'
           "
         >
           {{ syncText }}

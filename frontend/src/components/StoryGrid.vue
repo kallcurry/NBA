@@ -1,16 +1,11 @@
 <script setup lang="ts">
-import { ArrowUpRight, Play } from '@lucide/vue'
+import { ChevronRight, Play } from '@lucide/vue'
 import { artwork, openStory, stamp, headline, type Story } from '../media'
 defineProps<{ items: Story[] }>()
 </script>
 <template>
   <div class="stories">
-    <button
-      v-for="v of items"
-      :key="v.Link"
-      :title="v.Title + ' · 在浏览器打开 NBA 官网'"
-      @click="openStory(v)"
-    >
+    <button v-for="v of items" :key="v.Link" :title="v.Title + ' · 在场边打开'" @click="openStory(v)">
       <div class="still">
         <em>{{
           v.Kind === '十佳球' ? 'TOP 10' : v.Kind === '资讯' ? 'NEWS' : v.Kind === '集锦' ? 'RECAP' : 'PLAYS'
@@ -27,7 +22,7 @@ defineProps<{ items: Story[] }>()
         <span v-if="v.Kind !== '资讯'"
           ><Play fill="currentColor" :size="14" />{{ v.Duration || '播放' }}</span
         >
-        <ArrowUpRight class="out" :size="20" />
+        <ChevronRight class="out" :size="20" />
       </div>
       <div class="meta">
         {{ v.Kind }} <time>{{ stamp(v) }}</time>

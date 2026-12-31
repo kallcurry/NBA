@@ -21,7 +21,7 @@ const fields = [
 function read(side: Team | undefined, points: number, key: string, total?: string) {
   const stat = side?.Statistics
   const value = key === 'Score' ? points : stat?.[key]
-  if (value == null) return { text: '—', amount: 0 }
+  if (value == null || value < 0) return { text: '—', amount: 0 }
   if (!total) return { text: String(value), amount: value }
   const shots = stat?.[total]
   if (shots == null) return { text: '—', amount: 0 }

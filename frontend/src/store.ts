@@ -98,6 +98,7 @@ export const useStore = defineStore('courtside', () => {
     if (g.done) return '已结束'
     if (stale(g)) return '缓存'
     if (!g.live) return /postpon|delay|cancel/i.test(g.GameStatusText) ? '赛程调整' : '未开赛'
+    if (!g.Period) return g.GameStatusText || '比赛中'
     if (/halftime/i.test(g.GameStatusText)) return '中场休息'
     const time = clockText(g, anchors.get(g.id), tick.value)
     return (g.Period > 4 ? '加时' + (g.Period - 4) : '第' + g.Period + '节') + (time ? ' ' + time : '')

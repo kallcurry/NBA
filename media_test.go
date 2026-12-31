@@ -19,3 +19,16 @@ func TestTopEdition(t *testing.T) {
 		t.Fatal(items)
 	}
 }
+func TestReader(t *testing.T) {
+	const link = "https://www.nba.com/news/a"
+	raw := []byte(`<script id="__NEXT_DATA__">{"props":{"pageProps":{"article":{"contentText":"One &amp; two","permalink":"https://www.nba.com/news/a/"}}}}</script>`)
+	if text, e := parseStory(raw, link); e != nil || text != "One & two" {
+		t.Fatal(text, e)
+	}
+	if _, e := parseStory(raw, link+"b"); e == nil {
+		t.Fatal("wrong story")
+	}
+	if videoURL(link) != "" || videoURL("https://www.nba.com/watch/video/x?redirect=evil") != "" || videoURL("https://www.nba.com/watch/video/play") != "https://www.nba.com/watch/embed/play" {
+		t.Fatal("invalid player target")
+	}
+}

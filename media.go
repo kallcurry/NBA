@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 	"html"
 	"io"
 	"net/http"
@@ -28,14 +27,6 @@ type Magazine struct {
 type article struct{ Title, Permalink, FeaturedImage, VideoDuration, Date string }
 
 var official = regexp.MustCompile(`^https://www\.nba\.com/(news|watch/video)/[a-zA-Z0-9_-]+/?$`)
-
-func (a *App) OpenStory(link string) error {
-	if !official.MatchString(link) {
-		return errors.New("invalid NBA link")
-	}
-	runtime.BrowserOpenURL(a.ctx, link)
-	return nil
-}
 
 func addArticle(items *[]Story, raw json.RawMessage) {
 	var v article
@@ -149,6 +140,9 @@ func (a *App) Magazine() (Magazine, error) {
 	newsCache.Lock()
 	defer newsCache.Unlock()
 	last := newsCache.last
+	if len(last.Items) == 0 {
+		_ = json.Unmarshal(a.savedStory("index"), &last)
+	}
 	if time.Since(last.At) < 110*time.Second {
 		return last, nil
 	}
@@ -159,6 +153,9 @@ func (a *App) Magazine() (Magazine, error) {
 		}
 		last.Stale = true
 		return last, nil
+	}
+	if raw, e := json.Marshal(next); e == nil {
+		a.cacheStory("index", raw)
 	}
 	newsCache.last = next
 	return next, nil

@@ -28,7 +28,18 @@ const valid = computed(() =>
     ? detail.value
     : undefined,
 )
-const displayed = computed(() => (valid.value ? g.value : (snapshot.value ?? g.value)))
+const displayed = computed(() => {
+  const current = valid.value ? g.value : (snapshot.value ?? g.value)
+  const split = detail.value?.Splits
+  if (!current || !split?.[0]?.length || !split[1]?.length) return current
+  const periods = (row: number[]) => row.map((Score) => ({ Score }))
+  return {
+    ...current,
+    Period: current.done ? split[0].length : current.Period,
+    AwayTeam: { ...current.AwayTeam, Periods: periods(split[0]) },
+    HomeTeam: { ...current.HomeTeam, Periods: periods(split[1]) },
+  }
+})
 async function load() {
   const match = g.value
   if (!match || busy.value || match.GameStatus === 1 || s.prefs.privacy) return
@@ -39,7 +50,23 @@ async function load() {
     if (latest && next.Away.Score === latest.AwayTeam.Score && next.Home.Score === latest.HomeTeam.Score) {
       snapshot.value = latest
       detail.value = next
-      failed.value = false
+      failed.value = !!next.Stale
+    } else if (
+      latest &&
+      latest.live &&
+      next.Away.Statistics &&
+      next.Home.Statistics &&
+      next.Away.Players?.length &&
+      next.Home.Players?.length &&
+      (!detail.value || next.Away.Score + next.Home.Score > detail.value.Away.Score + detail.value.Home.Score)
+    ) {
+      snapshot.value = {
+        ...latest,
+        AwayTeam: { ...latest.AwayTeam, Score: next.Away.Score, Periods: null },
+        HomeTeam: { ...latest.HomeTeam, Score: next.Home.Score, Periods: null },
+      }
+      detail.value = next
+      failed.value = !!next.Stale
     } else failed.value = true
   } catch {
     failed.value = true
@@ -129,7 +156,9 @@ onUnmounted(() => shell?.removeEventListener('scroll', updateNav))
   <template v-if="g"
     ><div class="summary" :style="{ '--away': '#' + club(g.a).color, '--host': '#' + club(g.b).color }">
       <Lights />
-      <div>{{ dateText(g.date) }} · {{ s.status(g) }}</div>
+      <div :title="'比分 · ' + (g.Source || 'NBA') + '　统计 · ' + (detail?.Source || 'NBA')">
+        {{ dateText(g.date) }} · {{ s.status(g) }}
+      </div>
       <div class="duel">
         <TeamLink :id="g.a" /><strong :class="{ masked: s.prefs.privacy && g.GameStatus > 1 }">{{
           s.score(g)

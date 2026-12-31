@@ -11,6 +11,7 @@ export interface Side {
   MarqueePlayer: string
 }
 interface WireGame {
+  Source?: string
   GameBreakStatus?: string
   ObservedAt?: number
   GameID: string
@@ -42,6 +43,7 @@ interface Native {
   CachedToday(): Promise<Board>
   LiveURL(): Promise<string>
   Magazine(): Promise<import('./media').Magazine>
+  ReadStory(link: string): Promise<string>
   OpenStory(link: string): Promise<void>
   Recap(slug: string): Promise<import('./recap').Recap>
   Profile(id: number): Promise<import('./season').Standing>

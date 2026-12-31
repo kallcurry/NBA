@@ -7,7 +7,7 @@ const source = computed(() => (attempt.value === 0 ? `/players/${p.id}.png` : `/
 <template>
   <div class="avatar">
     <img
-      v-if="attempt < 2"
+      v-if="id > 0 && attempt < 2"
       :src="source"
       loading="lazy"
       referrerpolicy="no-referrer"

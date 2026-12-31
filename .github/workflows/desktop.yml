@@ -87,3 +87,19 @@ jobs:
           } finally {
             if (!$app.HasExited) { Stop-Process -Id $app.Id }
           }
+      - name: Check isolated Courtside video window
+        shell: pwsh
+        run: |
+          $viewer = Start-Process .\app\Courtside.exe -ArgumentList '-clip','https://www.nba.com/watch/video/top-10-plays-december-29-2026' -PassThru
+          try {
+            for ($i=0; $i -lt 30; $i++) {
+              Start-Sleep -Seconds 1
+              $viewer.Refresh()
+              if ($viewer.HasExited) { throw "Video process exited" }
+              if ($viewer.MainWindowHandle -ne 0 -and $viewer.Responding) { break }
+            }
+            if ($viewer.MainWindowHandle -eq 0 -or !$viewer.Responding) { throw "Missing native player window" }
+            if (!$viewer.CloseMainWindow() -or !$viewer.WaitForExit(10000)) { throw "Player did not close" }
+          } finally {
+            if (!$viewer.HasExited) { Stop-Process -Id $viewer.Id }
+          }

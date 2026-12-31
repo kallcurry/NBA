@@ -83,6 +83,7 @@ func (a *App) serve(assets fs.FS) error {
 		json.NewEncoder(w).Encode(team)
 	})
 	mux.HandleFunc("GET /api/live", a.stream)
+	mux.HandleFunc("GET /api/story", a.readHTTP)
 	mux.HandleFunc("GET /api/media", func(w http.ResponseWriter, r *http.Request) {
 		m, e := a.Magazine()
 		if e != nil {
@@ -124,7 +125,7 @@ func openStore(dir string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	_, err = db.Exec("PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS recaps(id TEXT PRIMARY KEY, payload BLOB NOT NULL); CREATE TABLE IF NOT EXISTS profiles(id INTEGER PRIMARY KEY, payload BLOB NOT NULL); CREATE TABLE IF NOT EXISTS scores(day TEXT PRIMARY KEY, payload BLOB NOT NULL); DELETE FROM scores WHERE day < date('now','-45 days')")
+	_, err = db.Exec("PRAGMA busy_timeout=3000; CREATE TABLE IF NOT EXISTS stories(link TEXT PRIMARY KEY,payload BLOB NOT NULL,saved INTEGER NOT NULL); DELETE FROM stories WHERE saved < unixepoch()-604800; CREATE TABLE IF NOT EXISTS recaps(id TEXT PRIMARY KEY, payload BLOB NOT NULL); CREATE TABLE IF NOT EXISTS profiles(id INTEGER PRIMARY KEY, payload BLOB NOT NULL); CREATE TABLE IF NOT EXISTS scores(day TEXT PRIMARY KEY, payload BLOB NOT NULL); DELETE FROM scores WHERE day < date('now','-45 days')")
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -134,7 +135,15 @@ func openStore(dir string) (*sql.DB, error) {
 
 func main() {
 	headless := flag.Bool("serve", false, "serve diagnostic UI on loopback")
+	clip := flag.String("clip", "", "open a Courtside video")
 	flag.Parse()
+	if *clip != "" {
+		if url := videoURL(*clip); url != "" {
+			playClip(url)
+		}
+		return
+	}
+	defer stopVideo()
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		log.Fatal(err)
@@ -147,7 +156,7 @@ func main() {
 	} else {
 		defer db.Close()
 	}
-	app := &App{scores: &feed{dir: cache, db: db, fetch: fetchDay, cache: map[string]snapshot{}}}
+	app := &App{scores: &feed{sources: &sources{get: publicData}, dir: cache, db: db, fetch: fetchDay, cache: map[string]snapshot{}}}
 	app.scores.shared = openShared()
 	if app.scores.shared != nil {
 		defer app.scores.shared.client.Close()

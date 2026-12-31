@@ -61,9 +61,11 @@ const players = computed(() => {
       p.Status === 'INACTIVE'
         ? '未激活'
         : played
-          ? p.Position
-            ? '首发'
-            : '替补'
+          ? props.detail?.Source === '腾讯体育'
+            ? '已出场'
+            : p.Position
+              ? '首发'
+              : '替补'
           : /coach/i.test(comment)
             ? '未登场 · 教练决定'
             : comment

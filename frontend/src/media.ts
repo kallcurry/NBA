@@ -1,3 +1,4 @@
+import { shallowRef } from 'vue'
 import { bj } from './api'
 export interface Story {
   PlayDate?: string
@@ -21,11 +22,31 @@ export async function magazine(): Promise<Magazine> {
   if (!res.ok) throw Error('media')
   return res.json()
 }
-export function openStory(v: Story) {
-  if (!/^https:\/\/www\.nba\.com\/(news|watch\/video)\/[a-zA-Z0-9_-]+\/?$/.test(v.Link)) return
+export const reading = shallowRef<Story>()
+const articles = new Map<string, string>()
+export async function read(link: string) {
+  const cached = articles.get(link)
+  if (cached) return cached
   const native = window.go?.main?.App
-  if (native) return native.OpenStory(v.Link)
-  window.open(v.Link, '_blank', 'noopener,noreferrer')
+  const text: string = native
+    ? await native.ReadStory(link)
+    : await (
+        await fetch('/api/story?link=' + encodeURIComponent(link), { signal: AbortSignal.timeout(10000) })
+      ).json()
+  if (!text?.trim()) throw Error()
+  if (articles.size >= 32) articles.clear()
+  articles.set(link, text)
+  return text
+}
+export async function openStory(v: Story) {
+  if (!/^https:\/\/www\.nba\.com\/(news|watch\/video)\/[a-zA-Z0-9_-]+\/?$/.test(v.Link)) return
+  if (v.Link.includes('/watch/video/') && window.go?.main?.App) {
+    try {
+      await window.go.main.App.OpenStory(v.Link)
+      return
+    } catch {}
+  }
+  reading.value = v
 }
 export function stamp(v: Story) {
   const ms = Date.parse(v.Date)

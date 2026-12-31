@@ -30,6 +30,9 @@ type Team struct {
 	TeamLeader    *Leader
 }
 type Game struct {
+	ProviderID                string
+	Source                    string
+	HupuID                    string
 	GameBreakStatus           string
 	ObservedAt                int64
 	GameID                    string
@@ -49,13 +52,14 @@ type Board struct {
 	Stale bool
 }
 type feed struct {
-	shared *sharedScores
-	db     *sql.DB
-	mu     sync.Mutex
-	locks  sync.Map
-	dir    string
-	fetch  func(string) ([]Game, error)
-	cache  map[string]snapshot
+	sources *sources
+	shared  *sharedScores
+	db      *sql.DB
+	mu      sync.Mutex
+	locks   sync.Map
+	dir     string
+	fetch   func(string) ([]Game, error)
+	cache   map[string]snapshot
 }
 
 var gameID = regexp.MustCompile("^\\d{10}$")
@@ -221,7 +225,6 @@ func (f *feed) save(date string, next snapshot) {
 }
 
 // A Beijing day spans two NBA calendar dates. Filter by UTC tip-off after merging.
-func (f *feed) board(day time.Time) Board { return mergeDays(day, f.day) }
 func mergeDays(day time.Time, read func(string) (snapshot, bool)) Board {
 	type result struct {
 		s  snapshot
