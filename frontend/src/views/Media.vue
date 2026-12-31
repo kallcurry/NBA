@@ -31,7 +31,11 @@ async function refresh() {
   busy.value = true
   try {
     const next = await magazine()
-    items.value = next.Items
+    const old = new Map(items.value.map((v) => [v.Link, v]))
+    items.value = Array.from(new Map(next.Items.map((v) => [v.Link, v])).values(), (v) => {
+      const cached = old.get(v.Link)
+      return cached && JSON.stringify(v) === JSON.stringify(cached) ? cached : v
+    })
     failed.value = next.Stale
   } catch {
     failed.value = true
@@ -41,7 +45,7 @@ async function refresh() {
 }
 onMounted(() => {
   refresh()
-  interval = window.setInterval(refresh, 300000)
+  interval = window.setInterval(refresh, 120000)
 })
 onUnmounted(() => clearInterval(interval))
 </script>

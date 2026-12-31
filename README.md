@@ -7,13 +7,13 @@
 <p align="center">给 NBA 球迷的桌面记分牌。按北京时间查赛程，同屏追两场，赛后看分差。</p>
 
 <p align="center">
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.7/Courtside-windows-amd64.zip"><strong>下载 Windows 版 · ZIP</strong></a>　｜　
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.7/Courtside-linux-amd64.deb"><strong>下载 Linux 版 · DEB</strong></a>
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.8/Courtside-windows-amd64.zip"><strong>下载 Windows 版 · ZIP</strong></a>　｜　
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.8/Courtside-linux-amd64.deb"><strong>下载 Linux 版 · DEB</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/kallcurry/NBA/releases/tag/v2.0.0-beta.7">2.0 Beta 7 发布说明</a> ·
-  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.7/SHA256SUMS">校验文件</a> ·
+  <a href="https://github.com/kallcurry/NBA/releases/tag/v2.0.0-beta.8">2.0 Beta 8 发布说明</a> ·
+  <a href="https://github.com/kallcurry/NBA/releases/download/v2.0.0-beta.8/SHA256SUMS">校验文件</a> ·
   <a href="https://github.com/kallcurry/NBA/issues">反馈问题</a>
 </p>
 
@@ -59,7 +59,8 @@
 - **视频直播**　场边不内置直播流。在「观赛渠道」选择 NBA 官方或腾讯体育后，会在浏览器打开对应平台。
 - **赛季数据**　取自 [NBA 球队资料](https://www.nba.com/teams)，本地缓存 30 分钟。季后赛从球队赛程汇总系列赛胜场，排名推演不代表官方确认。
 - **动效**　在「我的」开启「减少动效」可关闭入场动画与动态背景。
-- **比分更新**　赛程来自 [NBA 比赛页](https://www.nba.com/games)。每轮请求完成 10 秒后再同步，切回窗口或重新联网会立即查询。数据源可能有延迟，看到「离线缓存」时，显示的是上次成功获取的比分。
+- **开场与动效**　打开应用时同步加载赛程，点击或按键可跳过开场。「我的」中可关闭动效。资讯页每两分钟检查更新。
+- **比分更新**　赛程来自 [NBA 比赛页](https://www.nba.com/games)。比赛中约每 2.5 秒查询一次，空闲时约每 10 秒检查，比赛详情页约每 5 秒检查球员统计。比赛时钟的「≈」表示依据连续走表的短时估算，切回窗口或重新联网会立即查询。数据源可能有延迟，看到「离线缓存」时，显示的是上次成功获取的比分。
 - **图文和榜单**　得分走势来自 NBA 比赛详情，按比分变化计算交替领先、战平、最大领先和最长连续得分。逐回合未同步或与比分不符时只展示分节数据。数据榜可按得分、篮板、助攻、抢断和盖帽排序，范围限于所选比赛日各队的代表球员。
 - **本机保存**　关注的球队、收藏的球员、预约和偏好都留在当前设备。Beta 2 及更早版本升级后，可能需要重新设置关注和预约。
 
@@ -75,6 +76,8 @@ make test package
 ```
 
 `dist/` 中包含 Windows ZIP、Linux DEB 和 `SHA256SUMS`。Windows 使用 WebView2，Linux 使用 GTK 3 和 WebKitGTK。桌面版通过 Wails 调用 Go。仅在诊断模式下用 `courtside -serve` 启动 `127.0.0.1:45327`。
+
+桌面端通过本机 WebSocket 接收今日赛况，连接中断时自动轮询。默认使用内存和 SQLite。多实例共享短期赛程缓存时可选配环境变量 `COURTSIDE_REDIS_URL`，请使用可信的 Redis 服务。
 
 </details>
 

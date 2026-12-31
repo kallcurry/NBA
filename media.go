@@ -149,7 +149,7 @@ func (a *App) Magazine() (Magazine, error) {
 	newsCache.Lock()
 	defer newsCache.Unlock()
 	last := newsCache.last
-	if time.Since(last.At) < 5*time.Minute {
+	if time.Since(last.At) < 110*time.Second {
 		return last, nil
 	}
 	next, err := fetchMagazine()

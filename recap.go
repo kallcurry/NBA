@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -114,8 +115,15 @@ func fillMissing(r *Recap, old Recap) {
 	if r.Away.TeamID != old.Away.TeamID || r.Home.TeamID != old.Home.TeamID || r.Away.Score != old.Away.Score || r.Home.Score != old.Home.Score {
 		return
 	}
-	if len(r.Clips) == 0 {
-		r.Clips = old.Clips
+	links := map[string]bool{}
+	for _, v := range r.Clips {
+		links[v.Link] = true
+	}
+	for _, v := range old.Clips {
+		if !links[v.Link] {
+			r.Clips = append(r.Clips, v)
+			links[v.Link] = true
+		}
 	}
 	if len(r.Events) == 0 {
 		r.Events = old.Events
@@ -135,26 +143,38 @@ func fillMissing(r *Recap, old Recap) {
 	fill(&r.Home, old.Home)
 }
 
+var recapLocks [64]sync.Mutex
+
 func (a *App) Recap(slug string) (Recap, error) {
 	if !matchupID.MatchString(slug) {
 		return Recap{}, errors.New("invalid matchup")
 	}
 	id := slug[len(slug)-10:]
+	n, _ := strconv.Atoi(id[len(id)-4:])
+	lock := &recapLocks[n%len(recapLocks)]
+	lock.Lock()
+	defer lock.Unlock()
 	db := a.scores.db
 	var cached Recap
 	if db != nil {
 		var buf []byte
 		if db.QueryRow("SELECT payload FROM recaps WHERE id=?", id).Scan(&buf) == nil && json.Unmarshal(buf, &cached) == nil {
-			ttl := 8 * time.Second
+			ttl := 4500 * time.Millisecond
 			if cached.Final && cached.Away.Statistics != nil && cached.Home.Statistics != nil && len(cached.Events) > 0 && len(cached.Away.Players) > 0 && len(cached.Home.Players) > 0 {
 				ttl = 12 * time.Hour
+				if len(cached.Clips) == 0 {
+					ttl = 5 * time.Minute
+				}
 			}
 			if age := time.Since(cached.At); age >= 0 && age < ttl {
 				return cached, nil
 			}
 		}
 	}
-	r, err := requestRecap(slug, id)
+	r, err := requestRecap(slug, id, "play-by-play")
+	if err != nil {
+		r, err = requestRecap(slug, id, "box-score")
+	}
 	if err != nil {
 		if cached.Final && cached.At.After(time.Time{}) {
 			return cached, nil
@@ -169,13 +189,13 @@ func (a *App) Recap(slug string) (Recap, error) {
 	}
 	return r, nil
 }
-func requestRecap(slug, id string) (Recap, error) {
-	req, err := http.NewRequest("GET", "https://www.nba.com/game/"+strings.ToLower(slug)+"/play-by-play", nil)
+func requestRecap(slug, id, view string) (Recap, error) {
+	req, err := http.NewRequest("GET", "https://www.nba.com/game/"+strings.ToLower(slug)+"/"+view, nil)
 	if err != nil {
 		return Recap{}, err
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0")
-	res, err := nbaClient.Do(req)
+	res, err := scoreClient.Do(req)
 	if err != nil {
 		return Recap{}, err
 	}

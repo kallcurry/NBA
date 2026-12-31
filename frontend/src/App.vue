@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, watchEffect } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useStore } from './store'
 import { ChevronLeft } from '@lucide/vue'
+import Intro from './components/Intro.vue'
 import Arena from './components/Arena.vue'
 import { motion } from 'motion-v'
 const s = useStore(),
@@ -52,6 +53,9 @@ function checkSize() {
   scroll()
   native?.WindowIsMaximised().then((z) => (zoom.value = z))
 }
+const opening = ref(s.anim && !!window.go?.main?.App)
+let stop: (() => void) | undefined
+onUnmounted(() => stop?.())
 watchEffect(() => document.body.classList.toggle('calm', !s.anim))
 watch(
   () => route.path,
@@ -70,7 +74,7 @@ watch(
 )
 onMounted(() => {
   requestAnimationFrame(() => native?.WindowSetTitle('Courtside · 场边'))
-  s.sync()
+  stop = s.start()
   setInterval(s.remind, 10000)
   checkSize()
   window.addEventListener('resize', checkSize)
@@ -93,8 +97,14 @@ onMounted(() => {
 })
 </script>
 <template>
-  <div class="shell" :class="{ desktop: !!native, zoom, scrolled: canUp }" ref="main" @scroll="scroll">
+  <div
+    class="shell"
+    :class="{ desktop: !!native, zoom, scrolled: canUp, opening }"
+    ref="main"
+    @scroll="scroll"
+  >
     <Arena />
+    <Intro v-if="opening" :ready="!!s.board" @finish="opening = false" />
     <button
       v-if="page !== 'home'"
       class="gameBack"

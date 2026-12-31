@@ -53,6 +53,15 @@ jobs:
             }
             if ($app.MainWindowHandle -eq 0 -or !$app.Responding) { throw "No responsive window" }
             if ($app.MainWindowTitle -ne "Courtside · 场边") { throw "Vue did not signal readiness via Wails" }
+            # The WebView must connect to this process's own loopback listener.
+            for ($i=0; $i -lt 10; $i++) {
+              $ports = Get-NetTCPConnection -LocalAddress 127.0.0.1 -OwningProcess $app.Id -ErrorAction SilentlyContinue
+              $listening = @($ports | Where-Object State -eq Listen | Select-Object -ExpandProperty LocalPort)
+              $live = $ports | Where-Object { $_.State -eq "Established" -and $_.RemoteAddress -eq "127.0.0.1" -and $_.LocalPort -in $listening }
+              if ($live) { break }
+              Start-Sleep -Milliseconds 500
+            }
+            if (!$live) { throw "No local scoreboard connection from WebView2" }
             Add-Type -AssemblyName System.Drawing
             $icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path .\app\Courtside.exe).Path)
             if ($null -eq $icon -or $icon.ToBitmap().GetPixel(0,0).A -ne 0) { throw "Invalid taskbar icon" }

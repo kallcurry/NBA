@@ -49,10 +49,10 @@ async function load() {
 }
 watch(
   [g, () => s.prefs.privacy],
-  () => {
+  ([match, hidden], [previous, wasHidden]) => {
+    if (match?.live && previous?.live && match.ObservedAt && !hidden && !wasHidden) return
     if (
       !valid.value ||
-      g.value?.live ||
       !valid.value.Final ||
       failed.value ||
       !valid.value.Away.Statistics ||
@@ -108,7 +108,18 @@ function jump(id: string) {
     id === 'overview' ? 0 : target.getBoundingClientRect().top + shell.scrollTop - nav.value.offsetHeight - 10
   shell.scrollTo({ top, behavior: s.anim ? 'smooth' : 'instant' })
 }
+let refreshTimer = 0
+onUnmounted(() => clearInterval(refreshTimer))
 onMounted(() => {
+  let check = 0
+  refreshTimer = window.setInterval(() => {
+    check++
+    if (
+      g.value?.live ||
+      (g.value?.done && (!detail.value?.Final || (!detail.value.Clips?.length && check % 60 === 0)))
+    )
+      load()
+  }, 5000)
   shell = document.querySelector('.shell')
   shell?.addEventListener('scroll', updateNav, { passive: true })
 })

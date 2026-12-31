@@ -5,6 +5,23 @@ import { ChevronDown } from '@lucide/vue'
 import { club, type Game } from '../api'
 import type { Recap, PlayerLine } from '../recap'
 import PlayerPhoto from './PlayerPhoto.vue'
+import type { Directive } from 'vue'
+const vStatChange: Directive<HTMLElement, number | null | undefined> = {
+  updated(el, { value, oldValue }) {
+    if (
+      value == null ||
+      oldValue == null ||
+      value === oldValue ||
+      document.body.classList.contains('calm') ||
+      !el.animate
+    )
+      return
+    el.animate([{ color: '#d5fbff', backgroundColor: '#339ed080', borderRadius: '8px' }, {}], {
+      duration: 950,
+      easing: 'ease-out',
+    })
+  },
+}
 const props = defineProps<{ game: Game; detail?: Recap; busy: boolean }>()
 defineEmits<{ retry: [] }>()
 const home = ref(false),
@@ -109,7 +126,15 @@ function shooting(m: number | null | undefined, n: number | null | undefined) {
           </div>
           <template v-if="played && p.Statistics"
             ><span>{{ p.Statistics.Minutes }}</span
-            ><b v-for="(_, key) in cols" :key="key" :class="{ pts: key === 'Points' }"
+            ><b
+              v-for="(_, key) in cols"
+              :key="key"
+              v-stat-change="
+                game.live && ['Points', 'Assists', 'ReboundsTotal'].includes(key)
+                  ? Number(p.Statistics[key])
+                  : null
+              "
+              :class="{ pts: key === 'Points' }"
               >{{ key === 'PlusMinusPoints' && (p.Statistics[key] ?? 0) > 0 ? '+' : ''
               }}{{ p.Statistics[key] ?? '—' }}</b
             ><ChevronDown :size="18"

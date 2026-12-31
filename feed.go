@@ -30,6 +30,8 @@ type Team struct {
 	TeamLeader    *Leader
 }
 type Game struct {
+	GameBreakStatus           string
+	ObservedAt                int64
 	GameID                    string
 	GameTimeUTC               time.Time
 	GameStatus                int
@@ -47,12 +49,13 @@ type Board struct {
 	Stale bool
 }
 type feed struct {
-	db    *sql.DB
-	mu    sync.Mutex
-	locks sync.Map
-	dir   string
-	fetch func(string) ([]Game, error)
-	cache map[string]snapshot
+	shared *sharedScores
+	db     *sql.DB
+	mu     sync.Mutex
+	locks  sync.Map
+	dir    string
+	fetch  func(string) ([]Game, error)
+	cache  map[string]snapshot
 }
 
 var gameID = regexp.MustCompile("^\\d{10}$")
@@ -111,13 +114,29 @@ func parsePage(page []byte, date string) ([]Game, error) {
 var nbaClient = &http.Client{Timeout: 10 * time.Second}
 
 func fetchDay(d string) ([]Game, error) {
-	req, err := http.NewRequest("GET", "https://www.nba.com/games?date="+d, nil)
+	return fetchWithFallback(d, requestDay)
+}
+func fetchWithFallback(d string, get func(string, string) ([]Game, error)) ([]Game, error) {
+	const base = "https://www.nba.com/games"
+	games, err := get(base+"?date="+d, d)
+	if err == nil {
+		return games, nil
+	}
+	if d == time.Now().In(eastern).Format(time.DateOnly) {
+		if fallback, e := get(base, d); e == nil {
+			return fallback, nil
+		}
+	}
+	return nil, err
+}
+func requestDay(url, d string) ([]Game, error) {
+	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("User-Agent", "Mozilla/5.0")
 	req.Header.Set("Cache-Control", "no-cache")
-	res, err := nbaClient.Do(req)
+	res, err := scoreClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -131,41 +150,46 @@ func fetchDay(d string) ([]Game, error) {
 	}
 	return parsePage(raw, d)
 }
-func (f *feed) day(date string) (snapshot, bool) {
-	// Adjacent Beijing days share an upstream request.
-	lock, _ := f.locks.LoadOrStore(date, new(sync.Mutex))
-	lock.(*sync.Mutex).Lock()
-	defer lock.(*sync.Mutex).Unlock()
+func (f *feed) previous(date string) (snapshot, bool) {
 	f.mu.Lock()
 	prev, ok := f.cache[date]
-	path := filepath.Join(f.dir, date+".json")
+	f.mu.Unlock()
 	if !ok && f.dir != "" {
 		var b []byte
 		if f.db != nil {
 			_ = f.db.QueryRow("SELECT payload FROM scores WHERE day=?", date).Scan(&b)
 		}
-		// Beta 2 snapshots remain available on the first offline launch.
 		if len(b) == 0 {
-			b, _ = os.ReadFile(path)
+			b, _ = os.ReadFile(filepath.Join(f.dir, date+".json"))
 		}
-		if len(b) > 0 {
-			if json.Unmarshal(b, &prev) != nil {
-				prev = snapshot{}
-			}
+		if len(b) > 0 && json.Unmarshal(b, &prev) != nil {
+			return snapshot{}, false
 		}
 	}
-	f.mu.Unlock()
-	ttl := 8 * time.Second
-	if date < time.Now().UTC().Add(-48*time.Hour).Format(time.DateOnly) || date > time.Now().UTC().Format(time.DateOnly) {
-		ttl = 5 * time.Minute
-	}
+	return prev, ok
+}
+func (f *feed) day(date string) (snapshot, bool) {
+	// Adjacent Beijing days share an upstream request.
+	lock, _ := f.locks.LoadOrStore(date, new(sync.Mutex))
+	lock.(*sync.Mutex).Lock()
+	defer lock.(*sync.Mutex).Unlock()
+	prev, ok := f.previous(date)
+	ttl := dayTTL(date, prev.Games, time.Now())
 	if age := time.Since(prev.At); ok && age >= 0 && age < ttl {
 		return prev, true
+	}
+	if v, hit := f.shared.get(date); hit && v.At.After(prev.At) {
+		f.save(date, v)
+		return v, true
 	}
 	games, err := f.fetch(date)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, date, err)
 		return prev, false
+	}
+	observed := time.Now().UnixMilli()
+	for i := range games {
+		games[i].ObservedAt = observed
 	}
 	for _, old := range prev.Games {
 		for i, g := range games {
@@ -175,6 +199,12 @@ func (f *feed) day(date string) (snapshot, bool) {
 		}
 	}
 	next := snapshot{games, time.Now().UTC()}
+	f.save(date, next)
+	f.shared.put(date, next)
+	return next, true
+}
+func (f *feed) save(date string, next snapshot) {
+	path := filepath.Join(f.dir, date+".json")
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.cache[date] = next
@@ -188,18 +218,18 @@ func (f *feed) day(date string) (snapshot, bool) {
 			}
 		}
 	}
-	return next, true
 }
 
 // A Beijing day spans two NBA calendar dates. Filter by UTC tip-off after merging.
-func (f *feed) board(day time.Time) Board {
+func (f *feed) board(day time.Time) Board { return mergeDays(day, f.day) }
+func mergeDays(day time.Time, read func(string) (snapshot, bool)) Board {
 	type result struct {
 		s  snapshot
 		ok bool
 	}
 	ch := make(chan result, 2)
 	for _, d := range []time.Time{day.AddDate(0, 0, -1), day} {
-		go func() { s, ok := f.day(d.Format(time.DateOnly)); ch <- result{s, ok} }()
+		go func() { s, ok := read(d.Format(time.DateOnly)); ch <- result{s, ok} }()
 	}
 	b := Board{Date: day.Format(time.DateOnly), snapshot: snapshot{Games: []Game{}}}
 	seen := map[string]Game{}

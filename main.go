@@ -32,8 +32,9 @@ var files embed.FS
 var icon []byte
 
 type App struct {
-	ctx    context.Context
-	scores *feed
+	liveURL string
+	ctx     context.Context
+	scores  *feed
 }
 
 func (a *App) Board(date string) (Board, error) {
@@ -81,6 +82,7 @@ func (a *App) serve(assets fs.FS) error {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(team)
 	})
+	mux.HandleFunc("GET /api/live", a.stream)
 	mux.HandleFunc("GET /api/media", func(w http.ResponseWriter, r *http.Request) {
 		m, e := a.Magazine()
 		if e != nil {
@@ -106,7 +108,7 @@ func (a *App) serve(assets fs.FS) error {
 			http.Error(w, "invalid host", 403)
 			return
 		}
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https://cdn.nba.com data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; connect-src 'self' ws://127.0.0.1:45327; img-src 'self' https://cdn.nba.com data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
 		mux.ServeHTTP(w, r)
 	})}
 	fmt.Println("http://" + host)
@@ -146,6 +148,10 @@ func main() {
 		defer db.Close()
 	}
 	app := &App{scores: &feed{dir: cache, db: db, fetch: fetchDay, cache: map[string]snapshot{}}}
+	app.scores.shared = openShared()
+	if app.scores.shared != nil {
+		defer app.scores.shared.client.Close()
+	}
 	assets, err := fs.Sub(files, "frontend/dist")
 	if err != nil {
 		log.Fatal(err)
@@ -153,6 +159,8 @@ func main() {
 	if *headless {
 		log.Fatal(app.serve(assets))
 	}
+	stop := app.startStream()
+	defer stop()
 	images := http.NewServeMux()
 	images.HandleFunc("GET /headshots/", app.headshot)
 	images.HandleFunc("GET /artwork/", app.artwork)

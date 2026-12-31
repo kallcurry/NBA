@@ -543,3 +543,58 @@ test('top plays match unambiguous participants and open the correct side of the 
   await p.click('[data-back]')
   await expect(p.locator('.segments button[aria-pressed=true]')).toHaveText('十佳球')
 })
+
+test('startup loads behind the intro, receives live changes and falls back on disconnect', async ({
+  page,
+}) => {
+  const day = today()
+  const frame = (score: number, at: number) => ({
+    Date: day,
+    Stale: false,
+    Games: [
+      {
+        GameID: '0022600471',
+        GameStatus: 2,
+        Period: 4,
+        GameTimeUTC: day + 'T00:00:00Z',
+        GameClock: 'PT03M12.00S',
+        ObservedAt: at,
+        AwayTeam: { TeamID: 1610612737, Score: score },
+        HomeTeam: { TeamID: 1610612738, Score: 96 },
+      },
+    ],
+  })
+  let socket: import('@playwright/test').WebSocketRoute | undefined
+  await page.routeWebSocket('ws://127.0.0.1:4173/scores', (ws) => {
+    socket = ws
+    ws.send(JSON.stringify(frame(95, 2)))
+  })
+  await page.addInitScript(
+    (data) => {
+      let requests = 0
+      Object.assign(window, {
+        go: {
+          main: {
+            App: {
+              LiveURL: async () => 'ws://127.0.0.1:4173/scores',
+              Board: async () => (++requests === 1 ? data[0] : data[1]),
+            },
+          },
+        },
+      })
+    },
+    [frame(93, 1), frame(100, 4)],
+  )
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await expect(page.locator('.intro')).toBeVisible()
+  await expect(page.locator('.ticket .result').first()).toHaveText('95')
+  await page.locator('.intro').click({ force: true })
+  await expect(page.locator('.intro')).toHaveCount(0)
+  socket!.send(JSON.stringify(frame(98, 3)))
+  await expect(page.locator('.ticket .result').first()).toHaveText('98')
+  await expect(page.getByText(/反超/)).toBeVisible()
+  socket!.send(JSON.stringify(frame(94, 1)))
+  await expect(page.locator('.ticket .result').first()).toHaveText('98')
+  await socket!.close()
+  await expect(page.locator('.ticket .result').first()).toHaveText('100')
+})

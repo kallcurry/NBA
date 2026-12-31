@@ -11,6 +11,8 @@ export interface Side {
   MarqueePlayer: string
 }
 interface WireGame {
+  GameBreakStatus?: string
+  ObservedAt?: number
   GameID: string
   GameTimeUTC: string
   GameClock: string
@@ -30,13 +32,15 @@ export interface Game extends WireGame {
   live: boolean
   done: boolean
 }
-interface Board {
+export interface Board {
   Date: string
   At: string
   Stale: boolean
   Games: WireGame[]
 }
 interface Native {
+  CachedToday(): Promise<Board>
+  LiveURL(): Promise<string>
   Magazine(): Promise<import('./media').Magazine>
   OpenStory(link: string): Promise<void>
   Recap(slug: string): Promise<import('./recap').Recap>

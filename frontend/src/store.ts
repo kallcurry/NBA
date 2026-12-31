@@ -1,6 +1,18 @@
 import { ref, reactive, computed, watch } from 'vue'
+import { clockText, moment, running, subscribe, winner } from './live'
+import { recap } from './recap'
 import { defineStore } from 'pinia'
-import { club, dateText, offsetDay, normalize, today, fetchBoard, type Game, type Metric } from './api'
+import {
+  club,
+  dateText,
+  offsetDay,
+  normalize,
+  today,
+  fetchBoard,
+  type Game,
+  type Board,
+  type Metric,
+} from './api'
 interface Alarm {
   name: string
   start: number
@@ -78,15 +90,93 @@ export const useStore = defineStore('courtside', () => {
   function stale(g: Game) {
     return boards.get(g.date)?.stale
   }
+  const tick = ref(Date.now())
+  const anchors = new Map<string, number>(),
+    leaders = new Map<string, number>()
+  let streamAt = 0
   function status(g: Game) {
     if (g.done) return '已结束'
     if (stale(g)) return '缓存'
     if (!g.live) return /postpon|delay|cancel/i.test(g.GameStatusText) ? '赛程调整' : '未开赛'
-    const m = g.GameClock.match(/PT(\d+)M(\d+)/)
-    return (
-      (g.Period > 4 ? '加时' + (g.Period - 4) : '第' + g.Period + '节') +
-      (m ? ' ' + m[1].padStart(2, '0') + ':' + m[2].padStart(2, '0') : '')
+    if (/halftime/i.test(g.GameStatusText)) return '中场休息'
+    const time = clockText(g, anchors.get(g.id), tick.value)
+    return (g.Period > 4 ? '加时' + (g.Period - 4) : '第' + g.Period + '节') + (time ? ' ' + time : '')
+  }
+  function accept(b: Board) {
+    const d = b.Date,
+      previous = boards.get(d),
+      old = new Map(previous?.games.map((g) => [g.id, g]))
+    const games = b.Games.map((raw) => {
+      const g = normalize(raw, d),
+        p = old.get(g.id)
+      if (
+        p &&
+        ((p.ObservedAt || 0) > (g.ObservedAt || 0) ||
+          (p.ObservedAt && p.GameStatus > g.GameStatus) ||
+          (p.live && g.live && p.Period > g.Period))
+      )
+        return p
+      if (p && p.ObservedAt && p.ObservedAt === g.ObservedAt && !previous?.stale && !b.Stale) return p
+      if (!b.Stale && !previous?.stale && running(p, g)) anchors.set(g.id, Date.now())
+      else anchors.delete(g.id)
+      if (
+        p?.live &&
+        !b.Stale &&
+        !previous?.stale &&
+        !prefs.privacy &&
+        (d === day.value || fav(g) || g.id === active.value)
+      ) {
+        const message = moment(p, g, leaders.get(g.id) || 0)
+        if (message) notify(message)
+        if (g.done && g.Period >= 4 && Math.abs(g.AwayTeam.Score - g.HomeTeam.Score) <= 3) {
+          recap(g)
+            .then((r) => {
+              const note = winner(g, r)
+              if (note && !prefs.privacy) notify(note)
+            })
+            .catch(() => {})
+        }
+      }
+      const diff = g.AwayTeam.Score - g.HomeTeam.Score
+      if (diff) leaders.set(g.id, Math.sign(diff))
+      if (g.done) leaders.delete(g.id)
+      return g
+    })
+    if (b.Stale && previous) {
+      const seen = new Set(games.map((g) => g.id))
+      games.push(...previous.games.filter((g) => !seen.has(g.id)))
+    }
+    boards.set(d, { games, at: b.Stale && !b.Games.length ? previous?.at : b.At, stale: b.Stale })
+  }
+  function start() {
+    const native = window.go?.main?.App
+    native
+      ?.CachedToday?.()
+      .then((b) => {
+        if (b.Date === today() && b.Games.length && !boards.has(b.Date)) accept(b)
+      })
+      .catch(() => {})
+    sync()
+    const stop = subscribe(
+      (b) => {
+        if (b.Date !== today()) return
+        streamAt = Date.now()
+        accept(b)
+      },
+      () => {
+        streamAt = 0
+        sync()
+      },
     )
+    const clock = window.setInterval(() => {
+      tick.value = Date.now()
+    }, 1000)
+    return () => {
+      stop()
+      clearInterval(clock)
+      clearTimeout(timer)
+      serial++
+    }
   }
   function load(d: string) {
     const inFlight = pending.get(d)
@@ -94,13 +184,7 @@ export const useStore = defineStore('courtside', () => {
     const job = fetchBoard(d)
       .then((b) => {
         if (b.Date !== d) throw Error('date')
-        const games = b.Games.map((g) => normalize(g, d))
-        const previous = boards.get(d)
-        if (b.Stale && previous) {
-          const seen = new Set(games.map((g) => g.id))
-          games.push(...previous.games.filter((g) => !seen.has(g.id)))
-        }
-        boards.set(d, { games, at: b.Stale && !b.Games.length ? previous?.at : b.At, stale: b.Stale })
+        accept(b)
       })
       .catch(() => {
         boards.set(d, { ...(boards.get(d) || { games: [] }), stale: true })
@@ -120,7 +204,8 @@ export const useStore = defineStore('courtside', () => {
     lastDay = today(),
     toast = 0
   async function sync() {
-    const seq = ++serial
+    const began = Date.now(),
+      seq = ++serial
     clearTimeout(timer)
     if (lastDay !== today()) {
       if (day.value === lastDay) day.value = today()
@@ -133,7 +218,18 @@ export const useStore = defineStore('courtside', () => {
     await Promise.all([...targets].map(load))
     if (seq === serial) {
       remind()
-      timer = window.setTimeout(sync, 10000)
+      const hot = boards
+        .get(today())
+        ?.games.some(
+          (g) => g.live || (!g.done && g.start - Date.now() < 120000 && g.start - Date.now() > -5400000),
+        )
+      const delay =
+        streamAt && Date.now() - streamAt < 16000
+          ? 30000
+          : hot
+            ? Math.max(400, 2500 - (Date.now() - began))
+            : 10000
+      timer = window.setTimeout(sync, delay)
     }
   }
   function choose(d: string) {
@@ -196,6 +292,7 @@ export const useStore = defineStore('courtside', () => {
     weekBusy,
     active,
     activeDay,
+    start,
     sync,
     choose,
     notify,

@@ -746,7 +746,7 @@ a:focus-visible {
   }
 }
 #home .ticket {
-  animation: card-in 0.62s cubic-bezier(0.18, 0.8, 0.26, 1) calc(0.07s * var(--order)) backwards;
+  animation: card-in 0.88s cubic-bezier(0.2, 0.77, 0.25, 1) calc(0.095s * min(6, var(--order))) backwards;
 }
 @keyframes card-in {
   from {
@@ -1038,4 +1038,10 @@ body.calm .projector i,
 }
 .lowFrames #home .ticket.selected::before {
   display: none;
+}
+.shell.opening #home .ticket,
+.shell.opening #home .bill,
+.shell.opening #home .stars img,
+.shell.opening #home .feature {
+  animation-play-state: paused;
 }
