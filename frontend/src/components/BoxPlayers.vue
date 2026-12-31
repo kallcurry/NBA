@@ -55,18 +55,22 @@ const players = computed(() => {
   const map = new Map<number, { p: PlayerLine; state: string; played: boolean }>()
   for (const p of team?.Players || []) {
     const comment = p.Comment?.trim() || ''
-    const played = !!p.Statistics?.Minutes?.trim() && !/^(DNP|DND|NWT|INACTIVE)/i.test(comment)
-    const state = played
-      ? p.Position
-        ? '首发'
-        : '替补'
-      : /coach/i.test(comment)
-        ? '未登场 · 教练决定'
-        : comment
-          ? '未登场'
-          : props.game.done
-            ? '未登场'
-            : '暂未上场'
+    const played =
+      p.Status !== 'INACTIVE' && !!p.Statistics?.Minutes?.trim() && !/^(DNP|DND|NWT|INACTIVE)/i.test(comment)
+    const state =
+      p.Status === 'INACTIVE'
+        ? '未激活'
+        : played
+          ? p.Position
+            ? '首发'
+            : '替补'
+          : /coach/i.test(comment)
+            ? '未登场 · 教练决定'
+            : comment
+              ? '未登场'
+              : props.game.done
+                ? '未登场'
+                : '暂未上场'
     map.set(p.PersonID, { p, played, state })
   }
   for (const p of team?.Inactives || [])

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"regexp"
@@ -64,6 +65,24 @@ func parseRecap(raw []byte, id string) (Recap, error) {
 	g, p := page.Props.PageProps.Game, page.Props.PageProps.PlayByPlay
 	if g.GameID != id || g.GameStatus < 2 {
 		return Recap{}, errors.New("wrong game")
+	}
+	for _, team := range []GameSide{g.AwayTeam, g.HomeTeam} {
+		for _, p := range team.Players {
+			if p.Statistics == nil {
+				continue
+			}
+			stats := p.Statistics
+			switch string(p.Played) {
+			case "0", `"0"`, "false":
+				stats.Minutes = ""
+				continue
+			}
+			if m := clockCode.FindStringSubmatch(stats.Minutes); m != nil {
+				minutes, _ := strconv.Atoi(m[1])
+				sec, _ := strconv.ParseFloat(m[2], 64)
+				stats.Minutes = fmt.Sprintf("%02d:%02d", minutes, int(sec))
+			}
+		}
 	}
 	r := Recap{Away: g.AwayTeam, Home: g.HomeTeam, At: time.Now().UTC(), Final: g.GameStatus == 3}
 	addArticle(&r.Clips, g.GameRecap)

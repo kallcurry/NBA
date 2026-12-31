@@ -1,5 +1,7 @@
 package main
 
+import "encoding/json"
+
 // Team profiles and game box scores describe different points in time.
 // A trade should never move an old box score to a player's new team.
 type Member struct {
@@ -15,6 +17,8 @@ type Member struct {
 }
 
 type PlayerLine struct {
+	Played                                                     json.RawMessage
+	Status                                                     string
 	PersonID                                                   int
 	FirstName, FamilyName, NameI, Position, JerseyNum, Comment string
 	Statistics                                                 *PlayerStats

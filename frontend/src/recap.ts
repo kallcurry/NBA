@@ -11,6 +11,7 @@ export interface PlayerLine {
   FirstName: string
   FamilyName: string
   NameI: string
+  Status?: string
   Position: string
   JerseyNum: string
   Comment: string
