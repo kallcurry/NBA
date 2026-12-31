@@ -21,6 +21,9 @@ func playClip(url string) {
 		return
 	}
 	view := edge.NewChromium()
+	if !indexing {
+		view.AdditionalBrowserArgs = []string{"--autoplay-policy=no-user-gesture-required"}
+	}
 	sample := regexp.MustCompile(`^frames:[0-9]{1,5}:[0-9]{1,5}:[0-9]{1,8}$`)
 	test := os.Getenv("COURTSIDE_PLAYBACK_TEST") == "1"
 	view.MessageCallback = func(command string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {

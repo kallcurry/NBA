@@ -12,8 +12,8 @@
     const style=document.createElement('style')
     style.textContent=`
       html, body { overflow:hidden!important;background:#080d17!important }
-      body { visibility:hidden!important }
-      body * { visibility:hidden!important }
+      
+      html[data-court-playing] body * {visibility:hidden!important}
       html[data-court-playing] .court-surface,html[data-court-playing] .court-surface *{visibility:visible!important}
       .court-surface{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:2147483600!important;background:#080d17!important}
       .court-surface video{object-fit:contain!important}
@@ -44,6 +44,12 @@
     },true)
     window.open=()=>null
     let tapped=false
+    document.addEventListener('keydown',e=>{
+      const v=document.querySelector('video')
+      if(!active||!v||e.target.closest?.('button,input')||e.ctrlKey||e.altKey||e.metaKey)return
+      if(e.key===' '){e.preventDefault();e.stopImmediatePropagation();if(v.paused)v.play();else v.pause()}
+      if(e.key.toLowerCase()==='m'){e.preventDefault();e.stopImmediatePropagation();v.muted=!v.muted}
+    },true)
     const timer=setInterval(()=>{
       if(done){clearInterval(timer);return}
       const v=document.querySelector(cn?'.article-live-wrap video':'video')
@@ -56,7 +62,7 @@
         const reject=[...document.querySelectorAll('button')].find(b=>/^(Reject Advertising Cookies|Reject All|Reject All Cookies|Decline All)$/i.test(b.textContent.trim()))
         if(reject&&reject.getBoundingClientRect().width)reject.click()
         const play=document.querySelector('button[aria-label="play" i],button[aria-label="play video" i],.vjs-big-play-button')
-        if(play&&!tapped&&v?.paused){tapped=true;v.muted=true;play.click()}
+        if(play && !tapped && v?.paused && ticks>15){tapped=true;v.muted=true;play.click()}
       }
       if(!v||!surface)return
       if(!tried && v.paused && (v.readyState>=2 || global&&v.currentSrc)){
@@ -67,6 +73,7 @@
       if(active || v.currentTime<0.1 || !(v.getVideoPlaybackQuality().totalVideoFrames>1))return
       if(cn && expected && Math.abs(expected-v.duration)>2){fail(true);return}
       surface.classList.add('court-surface')
+      v.muted=false
       root.setAttribute('data-court-playing','')
       cover.style.display='none'
       active=true

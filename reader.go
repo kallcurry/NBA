@@ -181,7 +181,7 @@ func playerScript() string {
  })
  if(window.chrome?.webview && !document.documentElement.hasAttribute('data-court-playing')){
  const v=document.querySelector('video')
- window.chrome.webview.postMessage('diag:'+JSON.stringify(samples)+':'+String(v?.muted)+':'+String(v?.error?.code))
+ window.chrome.webview.postMessage('diag:'+JSON.stringify(samples)+':'+String(v?.muted)+':'+String(v?.error?.code)+':'+String(!!document.querySelector('[aria-label=play i]')))
  }
  console.log("CS-MEDIA "+JSON.stringify(samples))
  },2000)
